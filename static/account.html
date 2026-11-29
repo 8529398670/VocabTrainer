@@ -133,8 +133,14 @@
             <label for="portal-days" data-i18n="portal.days_label"></label>
             <input id="portal-days" name="days" type="number" min="1" max="365" value="365" inputmode="numeric" required />
           </div>
+          <div class="setting-row">
+            <label for="portal-owner-sign-in" data-i18n="portal.owner_sign_in_label"></label>
+            <input class="switch" type="checkbox" id="portal-owner-sign-in" checked aria-describedby="portal-owner-sign-in-help" />
+          </div>
+          <p id="portal-owner-sign-in-help" class="muted" data-i18n="portal.owner_sign_in_help"></p>
           <button type="submit" data-i18n="portal.connect_button"></button>
         </form>
+        <p id="portal-owner-sign-in-saved" class="muted" hidden></p>
 
         <div id="portal-key-box" class="notice notice-link" hidden>
           <p data-i18n="api_keys.secret_notice"></p>

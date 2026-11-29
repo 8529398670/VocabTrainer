@@ -564,7 +564,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.getPortal , handlers.featureGuards()[ "api_keys" ] , handlers.Guard.RequireOwner )
 	apidoc.Mount( app , "POST" , "/api/owner/portal/connect" , apidoc.Op{
 		Summary: "Connect ProjectPortal",
-		Description: "Makes the service account named name (ProjectPortal when left out) if there is none, and one admin key for it, lasting days (1-365), that may make keys for other accounts and never makes sign-in links. Answers with the key and its credential, shown only now: paste it into ProjectPortal as this app's admin key.",
+		Description: "Makes the service account named name (ProjectPortal when left out) if there is none, and one admin key for it, lasting days (1-365), that may make keys for other accounts and never makes sign-in links for other admins. owner_sign_in true also lets it sign you, the owner, in. Answers with the key and its credential, shown only now: paste it into ProjectPortal as this app's admin key.",
 		Tag: "Owner",
 		Access: apidoc.SessionOnly,
 		Role: apidoc.Owner,
@@ -581,6 +581,15 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "api_keys",
 		Errors: []int{ 400 , 403 , 404 },
 	} , handlers.disconnectPortal , handlers.featureGuards()[ "api_keys" ] , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/owner/portal/owner-sign-in" , apidoc.Op{
+		Summary: "Let ProjectPortal sign you in",
+		Description: "on true lets the service account user_id make one-time, 15-minute login links for you, the owner, so Join and Open in ProjectPortal sign you in as yourself. on false stops it. Links it already made still work until used or expired; Disconnect voids them.",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Feature: "api_keys",
+		Errors: []int{ 400 , 403 , 404 },
+	} , handlers.setPortalOwnerSignIn , handlers.featureGuards()[ "api_keys" ] , handlers.Guard.RequireOwner )
 	apidoc.Mount( app , "GET" , "/api/owner/settings" , apidoc.Op{
 		Summary: "config.yaml, as a form",
 		Tag: "Owner",
@@ -597,6 +606,16 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "settings",
 		Errors: []int{ 400 , 403 , 404 , 409 },
 	} , handlers.saveSettings , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/portal/owner-login-link" , apidoc.Op{
+		Summary: "A login link for the owner, for ProjectPortal",
+		Description: "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
+		Tag: "Owner",
+		Access: apidoc.KeyOnly,
+		Role: apidoc.Admin,
+		Feature: "api_keys",
+		MCPHTTP: "ProjectPortal's own call: a way in as the owner is never an agent's tool.",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.portalOwnerLoginLink , handlers.featureGuards()[ "api_keys" ] , handlers.Guard.RequireAPIKey , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "POST" , "/api/progress/reset" , apidoc.Op{
 		Summary: "Wipe your progress",
 		Description: "Every card and every day of history for this account. Cannot be undone.",

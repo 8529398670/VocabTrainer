@@ -2,7 +2,9 @@ package routes
 
 import (
 	errors "errors"
+	fmt "fmt"
 	http "net/http"
+	strings "strings"
 	testing "testing"
 	time "time"
 
@@ -206,4 +208,38 @@ func TestThePortalReadsAnAccountsDevices( t *testing.T ) {
 		if present == false && name == "last_seen_at" { continue }
 		if _ , err := time.Parse( time.RFC3339 , text ); err != nil { t.Errorf( "%s is not RFC 3339: %v" , name , row[ name ] ) }
 	}
+}
+
+// owner_sign_in: the owner lets the portal's account make one-time login links
+// for them, and nobody else does.
+func TestThePortalSignsTheOwnerInOnlyOnceAllowed( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	credential , _ , service , err := models.ConnectPortal( fixture.store , fixture.owner.ID , models.DefaultPortalName , 24 * time.Hour )
+	if err != nil { t.Fatal( err ) }
+	path := "/api/portal/owner-login-link"
+
+	if status , reply := fixture.withKey( t , credential , http.MethodGet , "/api/me" , nil ); status != fiber.StatusOK || strings.Contains( fmt.Sprint( reply[ "capabilities" ] ) , "owner_sign_in" ) == false {
+		t.Fatalf( "capability: %d %v" , status , reply )
+	}
+	if status , reply := fixture.withKey( t , credential , http.MethodPost , path , fiber.Map{} ); status != fiber.StatusForbidden || reply[ "code" ] != apidoc.CodeForbidden { t.Fatalf( "before allowed: %d %v" , status , reply ) }
+
+	// Only the owner switches it on.
+	second , _ := models.CreateUser( fixture.store , "Second admin" , models.RoleAdmin )
+	if status , reply := send( t , fixture.signIn( t , second.ID ) , "/api/owner/portal/owner-sign-in" , fiber.Map{ "user_id": service.ID , "on": true } ); status == fiber.StatusOK { t.Fatalf( "a second admin switched it on: %v" , reply ) }
+	owner := fixture.signIn( t , fixture.owner.ID )
+	if status , reply := send( t , owner , "/api/owner/portal/owner-sign-in" , fiber.Map{ "user_id": fixture.alice.ID , "on": true } ); status != fiber.StatusNotFound { t.Fatalf( "a person's account: %d %v" , status , reply ) }
+	if status , reply := send( t , owner , "/api/owner/portal/owner-sign-in" , fiber.Map{ "user_id": service.ID , "on": true } ); status != fiber.StatusOK { t.Fatalf( "on: %d %v" , status , reply ) }
+
+	status , reply := fixture.withKey( t , credential , http.MethodPost , path , fiber.Map{} )
+	if status != fiber.StatusOK || uint64( reply[ "user_id" ].( float64 ) ) != fixture.owner.ID { t.Fatalf( "link: %d %v" , status , reply ) }
+	if fixture.loginWith( t , reply[ "login_path" ].( string ) ) == false { t.Fatal( "the link did not sign the owner in" ) }
+
+	// A person's admin key, even the owner's, is not the portal's.
+	own , _ , err := models.IssueAPIKey( fixture.store , fixture.owner.ID , "mine" , models.RoleAdmin , 0 )
+	if err != nil { t.Fatal( err ) }
+	if status , reply = fixture.withKey( t , own , http.MethodPost , path , fiber.Map{} ); status != fiber.StatusForbidden { t.Fatalf( "a person's key: %d %v" , status , reply ) }
+
+	// Off again stops it.
+	if status , reply = send( t , owner , "/api/owner/portal/owner-sign-in" , fiber.Map{ "user_id": service.ID , "on": false } ); status != fiber.StatusOK { t.Fatalf( "off: %d %v" , status , reply ) }
+	if status , reply = fixture.withKey( t , credential , http.MethodPost , path , fiber.Map{} ); status != fiber.StatusForbidden { t.Fatalf( "after off: %d %v" , status , reply ) }
 }

@@ -2,7 +2,8 @@
 // contract v3). ProjectPortal works through a service account of its own,
 // never the owner's key: Connect makes that account (when there is none by the
 // name given) and one admin key for it that may make keys and never sign-in
-// links, shown once. The status lists its live keys and when they expire, and
+// links (except the owner's own, when the owner switches on owner_sign_in),
+// shown once. The status lists its live keys and when they expire, and
 // Disconnect revokes them all, and with them everything they made.
 //
 // Only the owner has the card: the routes are the owner's (role=OWNER), and
@@ -51,6 +52,18 @@ const Portal = {
       // textContent throughout: account and key names are user input.
       list.appendChild( Dom.el( "li" , { text: account.display_name + " · " + key.name + " · " + when } ) );
     }
+    // Each connected account's "Sign me in from ProjectPortal" (owner_sign_in).
+    for ( const account of this.accounts ) {
+      if ( ( account.keys || [] ).length === 0 ) continue;
+      const id = "portal-owner-sign-in-" + account.id;
+      const toggle = Dom.el( "input" , { class: "switch" , attrs: { id: id , type: "checkbox" } } );
+      toggle.checked = account.signs_in_owner === true;
+      toggle.addEventListener( "change" , () => this.onOwnerSignIn( account , toggle ) );
+      list.appendChild( Dom.el( "li" , { children: [
+        Dom.el( "label" , { attrs: { for: id } , text: I18n.get( "portal.owner_sign_in_label" ) + " (" + account.display_name + ")" } ),
+        toggle,
+      ] } ) );
+    }
     Dom.show( Dom.get( "portal-disconnect-button" ) , keys.length > 0 );
   },
 
@@ -59,11 +72,25 @@ const Portal = {
     const name = Dom.get( "portal-name" ).value.trim() || "ProjectPortal";
     const days = Number( Dom.get( "portal-days" ).value );
     try {
-      const created = await Api.post( "/api/owner/portal/connect" , { name: name , days: days } );
+      const ownerSignIn = Dom.get( "portal-owner-sign-in" ).checked;
+      const created = await Api.post( "/api/owner/portal/connect" , { name: name , days: days , owner_sign_in: ownerSignIn } );
       Dom.text( Dom.get( "portal-key-value" ) , created.credential );
       Dom.show( Dom.get( "portal-key-box" ) , true );
       await this.refresh();
     } catch ( error ) {
+      App.showError( error.message );
+    }
+  },
+
+  async onOwnerSignIn( account , toggle ) {
+    const on = toggle.checked;
+    try {
+      await Api.post( "/api/owner/portal/owner-sign-in" , { user_id: account.id , on: on } );
+      const saved = Dom.get( "portal-owner-sign-in-saved" );
+      Dom.text( saved , I18n.get( on ? "portal.owner_sign_in_on" : "portal.owner_sign_in_off" ) );
+      Dom.flash( saved );
+    } catch ( error ) {
+      toggle.checked = !on;
       App.showError( error.message );
     }
   },

@@ -69,6 +69,10 @@ type User struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// Kind is KindPerson or KindService; empty is a person.
 	Kind string `json:"kind,omitempty"`
+	// SignsInOwner is a service account the owner lets make one-time login
+	// links for the owner (portal contract owner_sign_in, see portal.go).
+	// Only the owner turns it on or off.
+	SignsInOwner bool `json:"signs_in_owner,omitempty"`
 }
 
 // Disabled is true for an account switched off, and for one whose expiry
