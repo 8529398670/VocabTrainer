@@ -524,6 +524,56 @@
         ],
         "type": "object"
       },
+      "InviteLink": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "max_uses": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "revoked": {
+            "type": "boolean"
+          },
+          "role": {
+            "description": "The role each person who joins gets (admin only for links made on the app's own screen).",
+            "enum": [
+              "admin",
+              "user",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "used": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expires_at",
+          "id",
+          "label",
+          "live",
+          "max_uses",
+          "remaining",
+          "revoked",
+          "role",
+          "used"
+        ],
+        "type": "object"
+      },
       "Job": {
         "properties": {
           "interrupted": {
@@ -2175,6 +2225,324 @@
         ]
       },
       "x-feature": "sessions"
+    },
+    "/api/admin/invite-links": {
+      "get": {
+        "description": "The app's invite links, newest first, a page at a time: label, places used and left, expiry, role and whether each still works. The links themselves are never shown again after creation. next is the offset of the following page, or null on the last one.",
+        "operationId": "get_api_admin_invite_links",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "invite_links": {
+                      "items": {
+                        "$ref": "#/components/schemas/InviteLink"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "invite_links",
+                    "next",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List invite links",
+        "tags": [
+          "Invite links"
+        ],
+        "x-required-role": "admin"
+      },
+      "post": {
+        "description": "One link for a group: each person who opens it joins as a new account with role (user, the default, viewer or admin), up to max_uses people, for days days (0: auth.invite_ttl_seconds).",
+        "operationId": "post_api_admin_invite_links",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "days": {
+                    "description": "How long the link lasts. 0 or left out: auth.invite_ttl_seconds.",
+                    "maximum": 365,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "label": {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "max_uses": {
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "role": {
+                    "default": "user",
+                    "description": "The role each person who joins gets: user, or viewer (reads only). Left out: user. An admin link is made on the app's own screen, in a browser.",
+                    "enum": [
+                      "user",
+                      "viewer"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "max_uses"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "expires_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "join_path": {
+                      "description": "The link to hand out, shown in this response only. A credential: treat it like a password.",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "max_uses": {
+                      "type": "integer"
+                    },
+                    "remaining": {
+                      "type": "integer"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "role": {
+                      "description": "The role each person who joins gets (admin only for links made on the app's own screen).",
+                      "enum": [
+                        "admin",
+                        "user",
+                        "viewer"
+                      ],
+                      "type": "string"
+                    },
+                    "used": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "expires_at",
+                    "id",
+                    "join_path",
+                    "label",
+                    "live",
+                    "max_uses",
+                    "remaining",
+                    "revoked",
+                    "role",
+                    "used"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create an invite link",
+        "tags": [
+          "Invite links"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/admin/invite-links/{link_id}/revoke": {
+      "post": {
+        "description": "Stop an invite link from letting anyone else join. Accounts it already made keep working.",
+        "operationId": "post_api_admin_invite_links_link_id_revoke",
+        "parameters": [
+          {
+            "description": "The link's id, from GET /api/admin/invite-links.",
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Switch off an invite link",
+        "tags": [
+          "Invite links"
+        ],
+        "x-required-role": "admin"
+      }
     },
     "/api/admin/invites": {
       "get": {
@@ -9113,6 +9481,9 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Invite links"
     },
     {
       "name": "Owner"

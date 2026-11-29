@@ -152,6 +152,7 @@ func ( handlers *Handlers ) capabilities() ( result []string ) {
 	result = append( result , "viewer_role" )
 	result = append( result , "account_expiry" )
 	if keys { result = append( result , "key_minting" ) }
+	result = append( result , "invite_links" )
 	if keys { result = append( result , "key_sign_in" ) }
 	if keys { result = append( result , "service_accounts" ) }
 	if keys { result = append( result , "key_grants" ) }

@@ -56,6 +56,28 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "sessions",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.revokeMySession , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "GET" , "/api/admin/invite-links" , apidoc.Op{
+		Summary: "List invite links",
+		Description: "The app's invite links, newest first, a page at a time: label, places used and left, expiry, role and whether each still works. The links themselves are never shown again after creation. next is the offset of the following page, or null on the last one.",
+		Tag: "Invite links",
+		Role: apidoc.Admin,
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.listInviteLinks , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "POST" , "/api/admin/invite-links" , apidoc.Op{
+		Summary: "Create an invite link",
+		Description: "One link for a group: each person who opens it joins as a new account with role (user, the default, viewer or admin), up to max_uses people, for days days (0: auth.invite_ttl_seconds).",
+		Tag: "Invite links",
+		Role: apidoc.Admin,
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.createInviteLink , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "POST" , "/api/admin/invite-links/{link_id}/revoke" , apidoc.Op{
+		Summary: "Switch off an invite link",
+		Description: "Stop an invite link from letting anyone else join. Accounts it already made keep working.",
+		Tag: "Invite links",
+		Role: apidoc.Admin,
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.revokeInviteLink , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "GET" , "/api/admin/invites" , apidoc.Op{
 		Summary: "The invite links",
 		Tag: "Admin",

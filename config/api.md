@@ -12,6 +12,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Sign-in](#sign-in)
 - [API keys](#api-keys)
 - [Admin](#admin)
+- [Invite links](#invite-links)
 - [Owner](#owner)
 - [Monitoring](#monitoring)
 - [Training](#training)
@@ -1614,6 +1615,105 @@ Runs POST /api/admin/users/{user_id}/sessions/{session_id}/revoke once per item:
 
 [`BulkReply`](#bulkreply).
 
+## Invite links
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/admin/invite-links`](#get-apiadmininvite-links) | List invite links | browser session or API key, admins |
+| POST | [`/api/admin/invite-links`](#post-apiadmininvite-links) | Create an invite link | browser session or API key, admins |
+| POST | [`/api/admin/invite-links/{link_id}/revoke`](#post-apiadmininvite-linkslink_idrevoke) | Switch off an invite link | browser session or API key, admins |
+
+### GET /api/admin/invite-links
+
+List invite links
+
+The app's invite links, newest first, a page at a time: label, places used and left, expiry, role and whether each still works. The links themselves are never shown again after creation. next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `invite_links` | array of [`InviteLink`](#invitelink) | yes |  |  |
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+
+### POST /api/admin/invite-links
+
+Create an invite link
+
+One link for a group: each person who opens it joins as a new account with role (user, the default, viewer or admin), up to max_uses people, for days days (0: auth.invite_ttl_seconds).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `days` | integer | no | 0 to 365 | How long the link lasts. 0 or left out: auth.invite_ttl_seconds. |
+| `label` | string | no | at most 80 characters |  |
+| `max_uses` | integer | yes | 1 to 100 |  |
+| `role` | string | no | one of `user`, `viewer`; default `user` | The role each person who joins gets: user, or viewer (reads only). Left out: user. An admin link is made on the app's own screen, in a browser. |
+
+**Reply 201**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) | yes |  |  |
+| `id` | string | yes |  |  |
+| `join_path` | string | yes |  | The link to hand out, shown in this response only. A credential: treat it like a password. |
+| `label` | string | yes |  |  |
+| `live` | boolean | yes |  |  |
+| `max_uses` | integer | yes |  |  |
+| `remaining` | integer | yes |  |  |
+| `revoked` | boolean | yes |  |  |
+| `role` | string | yes | one of `admin`, `user`, `viewer` | The role each person who joins gets (admin only for links made on the app's own screen). |
+| `used` | integer | yes |  |  |
+
+### POST /api/admin/invite-links/{link_id}/revoke
+
+Switch off an invite link
+
+Stop an invite link from letting anyone else join. Accounts it already made keep working.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, admins |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `link_id` | path | string | yes | 1 to 64 characters | The link's id, from GET /api/admin/invite-links. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ## Owner
 
 | Method | Path | Summary | Who may call |
@@ -2516,6 +2616,20 @@ The shapes the routes above refer to by name.
 | `seats_left` | integer | yes |  |  |
 | `usable` | boolean | yes |  |  |
 | `used_count` | integer | yes |  |  |
+
+### InviteLink
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) | yes |  |  |
+| `id` | string | yes |  |  |
+| `label` | string | yes |  |  |
+| `live` | boolean | yes |  |  |
+| `max_uses` | integer | yes |  |  |
+| `remaining` | integer | yes |  |  |
+| `revoked` | boolean | yes |  |  |
+| `role` | string | yes | one of `admin`, `user`, `viewer` | The role each person who joins gets (admin only for links made on the app's own screen). |
+| `used` | integer | yes |  |  |
 
 ### Job
 

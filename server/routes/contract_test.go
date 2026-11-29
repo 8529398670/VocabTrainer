@@ -1,7 +1,9 @@
 package routes
 
 import (
+	fmt "fmt"
 	http "net/http"
+	strings "strings"
 	testing "testing"
 	time "time"
 
@@ -272,4 +274,67 @@ func TestOnlyTheOwnerLetsAKeyMint( t *testing.T ) {
 	if err != nil { t.Fatal( err ) }
 	owner := fixture.signIn( t , fixture.owner.ID )
 	if status , reply := send( t , owner , "/api/keys/" + user_key.ID + "/mint-keys" , fiber.Map{ "may_mint_keys": true } ); status != fiber.StatusBadRequest { t.Fatalf( "user-role key: %d %v" , status , reply ) }
+}
+
+// The portal's invite-link contract, served over the app's own invites: the
+// link it hands out is the one /join takes, and its list and revoke act on
+// the same records as /api/admin/invites.
+func TestPortalInviteLinksManageTheAppsOwnInvites( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	fixture.cfg.InviteTTL = 48 * time.Hour
+	credential , _ , err := models.IssueAPIKey( fixture.store , fixture.owner.ID , "portal" , models.RoleAdmin , time.Hour )
+	if err != nil { t.Fatal( err ) }
+
+	_ , me := fixture.withKey( t , credential , http.MethodGet , "/api/me" , nil )
+	if strings.Contains( fmt.Sprint( me[ "capabilities" ] ) , "invite_links" ) == false { t.Fatalf( "invite_links missing: %v" , me[ "capabilities" ] ) }
+
+	// Role left out is user; days left out is the configured default.
+	status , made := fixture.withKey( t , credential , http.MethodPost , "/api/admin/invite-links" , fiber.Map{ "label" : "book club" , "max_uses" : 2 } )
+	if status != fiber.StatusCreated { t.Fatalf( "create: %d %v" , status , made ) }
+	join_path , _ := made[ "join_path" ].( string )
+	if strings.HasPrefix( join_path , "/join/" ) == false || made[ "role" ] != "user" || made[ "label" ] != "book club" { t.Fatalf( "%v" , made ) }
+	expires , _ := time.Parse( time.RFC3339 , made[ "expires_at" ].(string) )
+	if until := time.Until( expires ); until < 47 * time.Hour || until > 49 * time.Hour { t.Fatalf( "default expiry %v" , until ) }
+
+	// The link works on the app's own join flow.
+	joiner := fixture.browser()
+	if status , reply := joiner.post( t , "/api/invite/claim" , fiber.Map{ "credential" : strings.TrimPrefix( join_path , "/join/" ) , "display_name" : "Joiner" } ); status != fiber.StatusCreated {
+		t.Fatalf( "claim: %d %v" , status , reply )
+	}
+
+	// A later one, with days and a role.
+	status , viewer := fixture.withKey( t , credential , http.MethodPost , "/api/admin/invite-links" , fiber.Map{ "label" : "readers" , "max_uses" : 5 , "days" : 7 , "role" : "viewer" } )
+	if status != fiber.StatusCreated || viewer[ "role" ] != "viewer" { t.Fatalf( "viewer: %d %v" , status , viewer ) }
+	expires , _ = time.Parse( time.RFC3339 , viewer[ "expires_at" ].(string) )
+	if until := time.Until( expires ); until < 6 * 24 * time.Hour || until > 8 * 24 * time.Hour { t.Fatalf( "7 days: %v" , until ) }
+
+	status , listed := fixture.withKey( t , credential , http.MethodGet , "/api/admin/invite-links?limit=200" , nil )
+	rows , _ := listed[ "invite_links" ].( []any )
+	if status != fiber.StatusOK || len( rows ) != 2 { t.Fatalf( "list: %d %v" , status , listed ) }
+	newest , oldest := rows[ 0 ].( map[ string ]any ) , rows[ 1 ].( map[ string ]any )
+	if newest[ "label" ] != "readers" || oldest[ "label" ] != "book club" { t.Fatalf( "not newest first: %v" , rows ) }
+	if oldest[ "used" ] != float64( 1 ) || oldest[ "remaining" ] != float64( 1 ) || oldest[ "live" ] != true || oldest[ "revoked" ] != false { t.Fatalf( "%v" , oldest ) }
+	if _ , leaked := oldest[ "join_path" ]; leaked { t.Fatalf( "the list shows a link: %v" , oldest ) }
+
+	// Revoking it here is the app's own revoke: the link stops working.
+	status , _ = fixture.withKey( t , credential , http.MethodPost , "/api/admin/invite-links/" + oldest[ "id" ].(string) + "/revoke" , fiber.Map{} )
+	if status != fiber.StatusOK { t.Fatalf( "revoke: %d" , status ) }
+	if status , reply := fixture.browser().post( t , "/api/invite/claim" , fiber.Map{ "credential" : strings.TrimPrefix( join_path , "/join/" ) , "display_name" : "Late" } ); status != fiber.StatusConflict || reply[ "reason" ] != "revoked" {
+		t.Fatalf( "claim after revoke: %d %v" , status , reply )
+	}
+	_ , listed = fixture.withKey( t , credential , http.MethodGet , "/api/admin/invite-links" , nil )
+	if row := listed[ "invite_links" ].( []any )[ 1 ].( map[ string ]any ); row[ "revoked" ] != true || row[ "live" ] != false { t.Fatalf( "%v" , row ) }
+	if status , _ = fixture.withKey( t , credential , http.MethodPost , "/api/admin/invite-links/nope/revoke" , fiber.Map{} ); status != fiber.StatusNotFound { t.Fatalf( "unknown id: %d" , status ) }
+
+	// Refusals, and a non-admin.
+	for _ , body := range []fiber.Map{
+		{ "label" : "x" , "max_uses" : 0 } , { "label" : "x" , "max_uses" : 101 } , { "label" : "x" , "max_uses" : 1 , "days" : 366 } ,
+		{ "label" : "x" , "max_uses" : 1 , "days" : -1 } , { "label" : "x" , "max_uses" : 1 , "role" : "owner" } , { "label" : "x" , "max_uses" : 1 , "role" : "admin" } ,
+		{ "label" : strings.Repeat( "a" , 81 ) , "max_uses" : 1 } ,
+	} {
+		if status , reply := fixture.withKey( t , credential , http.MethodPost , "/api/admin/invite-links" , body ); status != fiber.StatusBadRequest { t.Fatalf( "%v: %d %v" , body , status , reply ) }
+	}
+	user_key , _ , err := models.IssueAPIKey( fixture.store , fixture.alice.ID , "mine" , models.RoleUser , time.Hour )
+	if err != nil { t.Fatal( err ) }
+	if status , _ = fixture.withKey( t , user_key , http.MethodGet , "/api/admin/invite-links" , nil ); status == fiber.StatusOK { t.Fatalf( "a user key listed invite links" ) }
 }
