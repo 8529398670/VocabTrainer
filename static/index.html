@@ -45,6 +45,22 @@
       <p id="login-switch" class="notice notice-warn" data-i18n="login.switch_note" hidden></p>
       <button type="button" id="login-confirm-button" data-i18n="login.button"></button>
     </section>
+
+    <!-- Asked for after a login link on an account with two-factor on: the
+         link is spent, and the code finishes the sign-in. See js/two_factor.js. -->
+    <section id="two-factor-step" class="card" hidden>
+      <h2 data-i18n="two_factor.step_heading"></h2>
+      <p data-i18n="two_factor.step_body"></p>
+      <form id="two-factor-step-form" autocomplete="off">
+        <div class="field">
+          <label for="two-factor-step-code" data-i18n="two_factor.code_label"></label>
+          <input id="two-factor-step-code" name="code" autocomplete="one-time-code" autocapitalize="characters"
+                 spellcheck="false" maxlength="24" required />
+        </div>
+        <button type="submit" data-i18n="two_factor.step_button"></button>
+      </form>
+      <p id="two-factor-step-error" class="notice notice-error" role="alert" hidden></p>
+    </section>
     <section id="signed-in" hidden>
       <div class="trainer">
         <div class="deck-meta" id="deck-meta">
@@ -150,6 +166,7 @@
   <script src="/js/i18n.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/shell.js"></script>
+  <script src="/js/two_factor.js"></script>
   <script src="/js/speech.js"></script>
   <script src="/js/fit.js"></script>
   <script src="/js/swipe.js"></script>

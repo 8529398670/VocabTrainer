@@ -76,6 +76,25 @@ func TestDevicesListMarksThisOneAndRecordsTheSignIn( t *testing.T ) {
 	}
 }
 
+func TestTwoFactorSignInRecordsTheDevice( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	client := fixture.signIn( t , fixture.alice.ID )
+	secret , _ := client.enrol( t )
+	challenge := fixture.challenge( t , fixture.alice.ID )
+	status , _ := fixture.finish( t , challenge , codeFor( t , secret , 1 ) )
+	if status != http.StatusOK {
+		t.Fatalf( "status %d" , status )
+	}
+	sessions , err := models.ListSessionsForUser( fixture.store , fixture.alice.ID )
+	if err != nil { t.Fatal( err ) }
+	recorded := 0
+	for _ , session := range sessions {
+		if session.LastSeenAt != nil { recorded += 1 }
+	}
+	if recorded != len( sessions ) || recorded == 0 {
+		t.Fatalf( "%d of %d sessions were recorded" , recorded , len( sessions ) )
+	}
+}
 
 func TestRevokeOneDevice( t *testing.T ) {
 	fixture := newAuthFixture( t )

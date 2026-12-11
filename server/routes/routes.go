@@ -52,6 +52,10 @@ type Handlers struct {
 	// Corpus is the word list, loaded once at startup and read-only
 	// thereafter, so every request shares it without locking.
 	Corpus *corpus.Corpus
+	// Codes counts wrong two-factor codes per account, wherever they are
+	// typed. Six digits with a window of three steps would otherwise fall to
+	// a patient guesser.
+	Codes *models.AttemptGuard[ models.ScopedID ]
 	// Version is reported to MCP clients as serverInfo.version, and to the
 	// page on every API reply (X-App-Version) so it can notice an upgrade.
 	Version string
@@ -91,6 +95,7 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 		Guard:    guard,
 		Language: lang,
 		Static:   static_server,
+		Codes:    models.NewAttemptGuard[ models.ScopedID ]( models.AttemptMaxFailures ),
 		Version:  version,
 	}
 	return
@@ -197,6 +202,7 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 // this map's keys.
 func ( handlers *Handlers ) featureGuards() ( guards map[string]fiber.Handler ) {
 	guards = map[string]fiber.Handler{
+		"two_factor":   handlers.RequireTwoFactor,
 		"api_keys":     handlers.RequireAPIKeys,
 		"logs":         handlers.RequireLogs,
 	}

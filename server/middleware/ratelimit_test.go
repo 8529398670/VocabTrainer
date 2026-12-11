@@ -69,6 +69,7 @@ func TestTheBudgetsAreSeparate( t *testing.T ) {
 
 func TestNoSpellingGetsAroundTheBudgets( t *testing.T ) {
 	spellings := []string{ "/API/login" , "/Api/Login/" , "/api/login/" }
+	spellings = append( spellings , "/api/LOGIN/two-factor" )
 	for _ , target := range spellings {
 		app := limitedApp( 100 , 1 )
 		status( t , app , http.MethodPost , "/api/login" )

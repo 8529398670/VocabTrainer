@@ -170,6 +170,7 @@ type AuthSection struct {
 	InviteTTLSeconds     int  `yaml:"invite_ttl_seconds"`
 	APIKeys              bool `yaml:"api_keys"`
 	APIKeyTTLSeconds     int  `yaml:"api_key_ttl_seconds"`
+	TwoFactor            bool `yaml:"two_factor"`
 }
 
 type LogsSection struct {
@@ -330,6 +331,9 @@ type Config struct {
 	// Turning it off stops existing keys from authenticating too -- the rows
 	// stay, so switching it back on restores them.
 	APIKeysEnabled bool
+	// TwoFactorEnabled decides whether 2FA is offered and asked for. Off keeps
+	// the secrets, the same way.
+	TwoFactorEnabled bool
 
 	// APIKeyTTL is how long a new key lasts when the request does not say.
 	// The default is bounded so that a forgotten key eventually stops being
@@ -1141,6 +1145,7 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 		MultiUseLoginTokenTTL: seconds( file.Auth.MultiUseLoginTokenTTLSeconds ),
 
 		APIKeysEnabled: file.Auth.APIKeys,
+		TwoFactorEnabled: file.Auth.TwoFactor,
 		APIKeyTTL:      seconds( file.Auth.APIKeyTTLSeconds ),
 		Maintenance:    file.Server.Maintenance,
 		Announcement:   file.Server.Announcement,

@@ -77,6 +77,7 @@ func newAuthFixture( t *testing.T ) ( fixture *authFixture ) {
 		SecretKey:        strings.Repeat( "ab" , 32 ),
 		CookieName:       "session",
 		APIKeysEnabled:   true,
+		TwoFactorEnabled: true,
 		SessionTTL:       time.Hour,
 	}
 	manager , store , owner := testInstance( t , cfg )
@@ -197,3 +198,36 @@ func sessionCookie( t *testing.T , store *db.Store , cfg *config.Config , user_i
 }
 
 
+func codeFor( t *testing.T , secret string , offset int64 ) ( code string ) {
+	t.Helper()
+	code , err := encryption.TOTPCode( secret , uint64( time.Now().Unix()/encryption.TOTPPeriodSeconds+offset ) )
+	if err != nil { t.Fatal( err ) }
+	return
+}
+
+func ( client *browser ) enrol( t *testing.T ) ( secret string , recovery []string ) {
+	t.Helper()
+	token := client.csrf( t )
+	_ , started := client.post( t , "/api/account/two-factor/start" , fiber.Map{ "csrf_token": token } )
+	secret = started[ "secret" ].( string )
+	status , reply := client.post( t , "/api/account/two-factor/confirm" , fiber.Map{ "code": codeFor( t , secret , 0 ) , "csrf_token": token } )
+	if status != 200 { t.Fatalf( "confirm: %d %v" , status , reply ) }
+	for _ , code := range reply[ "recovery_codes" ].( []any ) {
+		recovery = append( recovery , code.( string ) )
+	}
+	return
+}
+
+func ( fixture *authFixture ) challenge( t *testing.T , user_id uint64 ) ( challenge string ) {
+	t.Helper()
+	_ , reply := fixture.browser().post( t , "/api/login" , fiber.Map{ "credential": fixture.link( t , user_id ) } )
+	challenge , ok := reply[ "challenge" ].( string )
+	if ok == false { t.Fatalf( "a login link did not ask for a code: %v" , reply ) }
+	return
+}
+
+func ( fixture *authFixture ) finish( t *testing.T , challenge string , code string ) ( status int , reply map[ string ]any ) {
+	t.Helper()
+	status , reply = fixture.browser().post( t , "/api/login/two-factor" , fiber.Map{ "challenge": challenge , "code": code } )
+	return
+}

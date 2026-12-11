@@ -111,6 +111,11 @@ func TestSigningInThroughAnAdminsLinkIsLogged( t *testing.T ) {
 	if status , _ := fixture.browser().post( t , "/api/login" , fiber.Map{ "credential": strings.TrimPrefix( reply[ "login_path" ].( string ) , "/login/" ) } ); status != fiber.StatusOK { t.Fatalf( "the reissued link did not sign in: %d" , status ) }
 	shell := fixture.signIn( t , fixture.alice.ID ) // a link from a shell names nobody
 	if shell.signedIn( t ) == false { t.Fatal( "the shell's link did not sign in" ) }
+	// Through a two-factor code, the finished sign-in says it too.
+	secret , _ := shell.enrol( t )
+	_ , reply = send( t , owner , userPath( fixture.alice , "reissue-login" ) , fiber.Map{} )
+	_ , reply = fixture.browser().post( t , "/api/login" , fiber.Map{ "credential": strings.TrimPrefix( reply[ "login_path" ].( string ) , "/login/" ) } )
+	if status , reply := fixture.finish( t , reply[ "challenge" ].( string ) , codeFor( t , secret , 1 ) ); status != fiber.StatusOK { t.Fatalf( "finish: %d %v" , status , reply ) }
 	logger.Close()
 
 	issued , plain , coded := 0 , 0 , 0
@@ -130,4 +135,5 @@ func TestSigningInThroughAnAdminsLinkIsLogged( t *testing.T ) {
 		}
 	}
 	if issued != 1 || plain != 1 { t.Fatalf( "issued-by entries %d, plain %d, want 1 and 1" , issued , plain ) }
+	if coded != 1 { t.Fatalf( "issued-by entries after a code: %d, want 1" , coded ) }
 }

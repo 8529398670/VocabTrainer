@@ -65,6 +65,8 @@ document.addEventListener( "DOMContentLoaded" , async function () {
   if ( !signedIn ) return;
 
   Dom.text( Dom.get( "who-am-i" ) , me.display_name );
+  // Account: the control session's API keys, ProjectPortal and two-factor.
+  Dom.show( Dom.get( "account-link" ) , true );
   const logout = Dom.get( "logout-button" );
   Dom.show( logout , true );
   logout.addEventListener( "click" , async function () {

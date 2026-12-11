@@ -11,6 +11,7 @@ import (
 // rekeyFields is every field sealed on its own, by bucket, with the purpose
 // whose subkey of secret.key seals it (see encryption.SubKey).
 var rekeyFields = map[string]map[string]string{
+	db.BucketUsers:    { "totp_secret": encryption.PurposeTOTP , "totp_pending": encryption.PurposeTOTP },
 }
 
 // db.Open brings a database sealed the old way up to date with this.

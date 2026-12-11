@@ -272,6 +272,33 @@ account:
   # {minutes} is how long it stays good.
   device_notice: "Open this on the other device within {minutes} minutes. It works once. Treat it like a password."
 
+# The two-factor card on Account, and the step every sign-in shows on an account with
+# it on.
+two_factor:
+  copy_secret_button: "Copy"
+  download_button: "Download"
+  recovery_filename: "recovery-codes.txt"
+  heading: "Two-factor sign-in"
+  description: "Ask for a code from an authenticator app every time you sign in in a browser, whichever way you sign in. API keys are not affected."
+  status_on: "On"
+  status_off: "Off"
+  start_button: "Set up"
+  setup_scan: "Scan this with your authenticator app."
+  setup_manual: "Or enter this key by hand:"
+  setup_code_label: "The 6-digit code it shows"
+  confirm_button: "Turn on"
+  recovery_notice: "Save these recovery codes somewhere safe. Each one works once, in place of a code, if you lose your phone. They are shown only now."
+  copy_button: "Copy"
+  done_button: "Done"
+  disable_button: "Turn off"
+  code_label: "Code from your app, or a recovery code"
+  step_heading: "Enter your code"
+  step_body: "This account has two-factor sign-in on. Enter the code from your authenticator app, or a recovery code."
+  step_button: "Sign in"
+  qr_label: "QR code for your authenticator app"
+  # Shown on Account to the owner inside an instance, which has no two-factor of its own.
+  seat_note: "You are in this instance as its owner. Your two-factor sign-in is on your own account: choose Back to Instances, then Account."
+
 admin:
   heading: "Admin"
   description: "Name someone and mint a login link just for them. Send it to that person; it works once. For a link several people can use, see invite links below."
@@ -295,8 +322,13 @@ admin:
   status_expired: "expired"
   # {date} is when the account stops working.
   expires_note: "Account expires {date}"
+  two_factor_badge: "2FA"
   service_badge: "Service"
   reissue_button: "New link"
+  # Only for someone who lost their phone and their recovery codes.
+  reset_two_factor_button: "Reset 2FA"
+  # {name} is replaced with the account's display name.
+  reset_two_factor_confirm: "Turn off two-factor sign-in for {name}? Do this only if you are sure it is them asking."
   disable_button: "Disable"
   enable_button: "Enable"
 
@@ -391,6 +423,12 @@ errors:
   # {reference} finds this failure in the activity log's search.
   reference: "Something went wrong on the server. Reference: {reference}"
   network: "Could not reach the server."
+  # What two-factor sign-in answers with.
+  two_factor_wrong: "That code is not right."
+  two_factor_locked: "Too many wrong codes. Try again in 15 minutes."
+  two_factor_on: "Two-factor sign-in is already on."
+  two_factor_off: "Two-factor sign-in is not on."
+  challenge_invalid: "That sign-in has expired. Open your login link again, or ask for a new one."
 
 # The readable API reference at /docs/api (static/docs.html).
 api_keys:

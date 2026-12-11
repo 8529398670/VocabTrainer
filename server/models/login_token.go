@@ -451,6 +451,13 @@ func VoidLinksMintedByKeyTx( tx *db.Tx , key_id string ) ( voided int , err erro
 		} )
 	voided += ended
 	if err != nil { return }
+	waiting , err := tx.DeleteWhere( db.BucketSignInChallenges ,
+		func() any { return &signInChallenge{} } ,
+		func( key []byte , item any ) bool {
+			return item.( *signInChallenge ).MintedByKey == key_id
+		} )
+	voided += waiting
+	if err != nil { return }
 	// And the keys it made, with what each of those made, down the chain.
 	minted , err := revokeKeysMintedByTx( tx , key_id )
 	voided += minted

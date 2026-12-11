@@ -66,12 +66,16 @@ const Api = {
   },
 
   rename( displayName )        { return this.post( "/api/account/rename" , { display_name: displayName } ); },
+  startTwoFactor()             { return this.post( "/api/account/two-factor/start" ); },
+  confirmTwoFactor( code )     { return this.post( "/api/account/two-factor/confirm" , { code: code } ); },
+  disableTwoFactor( code )     { return this.post( "/api/account/two-factor/disable" , { code: code } ); },
   logout()                     { return this.post( "/api/logout" ); },
   listTeam()                   { return this.request( "/api/team" ); },
   listUsers()                  { return this.request( "/api/admin/users" ).then( function ( reply ) { return reply.users; } ); },
   createUser( name , role )    { return this.post( "/api/admin/users" , { display_name: name , role: role } ); },
   reissueLogin( userId )       { return this.post( "/api/admin/users/" + userId + "/reissue-login" ); },
   setDisabled( userId , flag ) { return this.post( "/api/admin/users/" + userId + "/disabled" , { disabled: flag } ); },
+  resetTwoFactor( userId )     { return this.post( "/api/admin/users/" + userId + "/reset-two-factor" ); },
 
   // A login link for your own account, to sign in on another device. An
   // empty body asks for the default: it works once, for a short while.
@@ -154,6 +158,12 @@ const Api = {
   },
   // The template's name for redeemLogin, which instances.js calls.
   login( credential )          { return this.redeemLogin( credential ); },
+  // Either sign-in above may answer { two_factor: true, challenge } instead
+  // of signing in; this sends the code with that challenge (two_factor.js).
+  // No session yet, so no CSRF token, as with redeemLogin.
+  finishSignIn( challenge , code ) {
+    return this.request( "/api/login/two-factor" , { method: "POST" , body: { challenge: challenge , code: code } } );
+  },
 
   // --- invite links -----------------------------------------------------
   //

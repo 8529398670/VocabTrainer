@@ -35,6 +35,7 @@ var ladderActions = []ladderAction{
 	{ "cancel login link" , http.MethodPost , "/cancel-login-link" , func( *models.User ) fiber.Map { return fiber.Map{} } },
 	{ "expiry" , http.MethodPost , "/expiry" , func( *models.User ) fiber.Map { return fiber.Map{ "expires_at": time.Now().Add( 48 * time.Hour ).UTC().Format( time.RFC3339 ) } } },
 	{ "role down" , http.MethodPost , "/role" , func( target *models.User ) fiber.Map { return fiber.Map{ "role": roleBelow( target ) } } },
+	{ "reset two-factor" , http.MethodPost , "/reset-two-factor" , func( *models.User ) fiber.Map { return fiber.Map{} } },
 	{ "sessions" , http.MethodGet , "/sessions" , nil },
 }
 

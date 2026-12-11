@@ -87,6 +87,7 @@ func ( handlers *Handlers ) signInRules() ( rules models.SignInRules ) {
 	cfg := handlers.cfg()
 	rules = models.SignInRules{
 		SessionTTL: cfg.SessionTTL,
+		TwoFactor:  cfg.TwoFactorEnabled,
 	}
 	return
 }
@@ -96,6 +97,10 @@ func ( handlers *Handlers ) signInRules() ( rules models.SignInRules ) {
 // answers the challenge. Otherwise this browser switches to the new session:
 // the one it had is ended server-side, not merely replaced in the cookie jar.
 func ( handlers *Handlers ) signIn( c fiber.Ctx , signed *models.SignIn ) ( challenge string , err error ) {
+	if signed.Challenge != "" {
+		challenge = signed.Challenge
+		return
+	}
 	handlers.destroyCookieSession( c )
 	if err = handlers.Guard.SetSessionCookie( c , signed.SessionCredential ); err != nil { return }
 	models.RecordSessionDevice( handlers.store( c ) , signed.SessionCredential , c.IP() , logs.Truncate( c.Get( fiber.HeaderUserAgent ) , models.SessionUserAgentMax ) )
@@ -149,6 +154,7 @@ func ( handlers *Handlers ) redeemLoginLink( c fiber.Ctx , in *loginRequest ) ( 
 	message := "signed in with a login link"
 	issuer , detail := handlers.issuer( c , signed.IssuedBy )
 	if issuer != "" { message = "signed in with a link issued by " + issuer }
+	if signed.Challenge != "" { message = "login link accepted, waiting for a code" }
 	handlers.auditAs( c , handlers.logUser( c , signed.UserID , security.MethodSession ) , logs.KindAuth , logs.LevelInfo , message , detail )
 	challenge , err := handlers.signIn( c , signed )
 	if err != nil { return }

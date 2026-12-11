@@ -90,6 +90,9 @@ func purge( store *db.Store ) ( run Func ) {
 		keys , keys_err := models.PurgeDeadAPIKeys( store )
 		note += fmt.Sprintf( ", %d keys" , keys )
 		err = errors.Join( err , keys_err )
+		challenges , challenges_err := models.PurgeExpiredChallenges( store )
+		note += fmt.Sprintf( ", %d challenges" , challenges )
+		err = errors.Join( err , challenges_err )
 		return
 	}
 	return

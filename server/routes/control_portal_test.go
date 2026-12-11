@@ -92,6 +92,7 @@ func TestTheControlMadePortalReissuesInstanceAdminLinks( t *testing.T ) {
 		"/role":             { "role": "admin" },
 		"/disabled":         { "disabled": true },
 		"/revoke-access":    {},
+		"/reset-two-factor": {},
 		"/delete":           {},
 		"/expiry":           { "expires_at": time.Now().Add( time.Hour ).UTC().Format( time.RFC3339 ) },
 		"/rename":           { "display_name": "Renamed" },

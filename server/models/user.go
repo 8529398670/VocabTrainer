@@ -97,6 +97,13 @@ type User struct {
 	// INST-33). It alone, besides the seat, may reissue an instance admin's
 	// login link. Set only by ConnectPortalFromControl, never by a route.
 	MadeByControl bool `json:"made_by_control,omitempty"`
+	// TOTP secrets are encrypted here as well as with the record, because
+	// server.encrypt_at_rest can be off and a secret cannot be hashed. See
+	// two_factor.go.
+	TOTPSecret     string   `json:"totp_secret,omitempty"`
+	TOTPPending    string   `json:"totp_pending,omitempty"`
+	TOTPLastStep   uint64   `json:"totp_last_step,omitempty"`
+	RecoveryHashes []string `json:"recovery_hashes,omitempty"`
 }
 
 // Disabled is true for an account switched off, and for one whose expiry
@@ -340,6 +347,7 @@ func SetUserRole( store *db.Store , user_id uint64 , actor_id uint64 , role stri
 		}
 		if _ , tx_err = destroySessionsForUser( tx , user_id ); tx_err != nil { return }
 		if _ , tx_err = deletePendingLoginTokens( tx , user_id ); tx_err != nil { return }
+		tx_err = deleteChallengesForUser( tx , user_id )
 		return
 	} )
 	if err != nil { changed = false }
@@ -394,6 +402,7 @@ func SetUserDisabledAs( store *db.Store , user_id uint64 , actor_id uint64 , dis
 		if _ , tx_err = destroySessionsForUser( tx , user_id ); tx_err != nil { return }
 		if _ , tx_err = deletePendingLoginTokens( tx , user_id ); tx_err != nil { return }
 		if tx_err = voidWhatKeysMadeTx( tx , user_id ); tx_err != nil { return }
+		tx_err = deleteChallengesForUser( tx , user_id )
 		return
 	} )
 	return

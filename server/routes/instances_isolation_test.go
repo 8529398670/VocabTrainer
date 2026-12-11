@@ -88,6 +88,7 @@ func newWalkFixture( t *testing.T ) ( walk *walkFixture ) {
 		SecretKey:        strings.Repeat( "ab" , 32 ),
 		CookieName:       "session",
 		APIKeysEnabled:   true,
+		TwoFactorEnabled: true,
 		SessionTTL:       time.Hour,
 	}
 	manager , store , owner := testInstance( t , cfg )

@@ -248,6 +248,24 @@ button.small {
   word-break: break-all;
 }
 
+/* Two-factor setup (two_factor.js). The QR code is drawn black on white
+   whatever the theme, since scanners want the contrast; it only needs to be
+   kept from overflowing a narrow card. Recovery codes are one per line. */
+.qr-code {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.notice-link code.recovery-codes {
+  white-space: pre;
+  word-break: normal;
+  font-size: 0.9rem;
+}
+
 /* Tables do not reflow. Rather than fight that, let this one scroll inside
    its own box so it never widens the page itself. */
 .table-scroll {

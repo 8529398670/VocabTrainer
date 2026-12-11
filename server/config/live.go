@@ -245,6 +245,7 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.MultiUseLoginTokenTTL = seconds( file.Auth.MultiUseLoginTokenTTLSeconds )
 	next.InviteTTL = seconds( file.Auth.InviteTTLSeconds )
 	next.APIKeysEnabled = file.Auth.APIKeys
+	next.TwoFactorEnabled = file.Auth.TwoFactor
 	next.APIKeyTTL = seconds( file.Auth.APIKeyTTLSeconds )
 
 	// max_open is [restart]: the pool is sized once.

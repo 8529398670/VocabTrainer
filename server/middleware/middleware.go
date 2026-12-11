@@ -110,6 +110,7 @@ const (
 // invite link counts: each of those calls takes a PIN or mints an account.
 var signInPaths = map[string]bool{
 	"/api/login":            true,
+	"/api/login/two-factor": true,
 }
 
 

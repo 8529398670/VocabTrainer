@@ -56,6 +56,27 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "sessions",
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.revokeMySession , handlers.Guard.RequireLogin )
+	apidoc.Mount( app , "POST" , "/api/account/two-factor/confirm" , apidoc.Op{
+		Summary: "Turn two-factor on",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "two_factor",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.confirmTwoFactor , handlers.featureGuards()[ "two_factor" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/account/two-factor/disable" , apidoc.Op{
+		Summary: "Turn two-factor off",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "two_factor",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.disableTwoFactor , handlers.featureGuards()[ "two_factor" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/account/two-factor/start" , apidoc.Op{
+		Summary: "Begin two-factor setup",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "two_factor",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.startTwoFactor , handlers.featureGuards()[ "two_factor" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "GET" , "/api/admin/invite-links" , apidoc.Op{
 		Summary: "List invite links",
 		Description: "The app's invite links, newest first, a page at a time: label, places used and left, expiry, role and whether each still works. The links themselves are never shown again after creation. next is the offset of the following page, or null on the last one.",
@@ -234,6 +255,14 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Role: apidoc.Admin,
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.renameUser , handlers.Guard.RequireAdmin )
+	apidoc.Mount( app , "POST" , "/api/admin/users/{user_id}/reset-two-factor" , apidoc.Op{
+		Summary: "Turn off an account's two-factor",
+		Description: "For someone who lost both their phone and their recovery codes: switches their two-factor sign-in off so a login link lets them in again. Only the owner resets an admin's; the owner's is reset from a shell.",
+		Tag: "Admin",
+		Role: apidoc.Admin,
+		Feature: "two_factor",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.resetTwoFactor , handlers.featureGuards()[ "two_factor" ] , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "POST" , "/api/admin/users/{user_id}/revoke-access" , apidoc.Op{
 		Summary: "Revoke a user's access",
 		Description: "For an account that may be compromised: ends every session and voids its live login link and every API key it holds, at once.",
@@ -311,6 +340,15 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		BulkOf: "POST /api/admin/users/{user_id}/disabled",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setUserDisabled , handlers.Guard.RequireAdmin )
+	apidoc.MountBulk( app , "/api/bulk/admin/users/reset-two-factor" , "POST /api/admin/users/{user_id}/reset-two-factor" , apidoc.Op{
+		Summary: "Turn off an account's two-factor, for many at once",
+		Description: "Runs POST /api/admin/users/{user_id}/reset-two-factor once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
+		Tag: "Admin",
+		Role: apidoc.Admin,
+		Feature: "two_factor",
+		BulkOf: "POST /api/admin/users/{user_id}/reset-two-factor",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.resetTwoFactor , handlers.featureGuards()[ "two_factor" ] , handlers.Guard.RequireAdmin )
 	apidoc.MountBulk( app , "/api/bulk/admin/users/revoke-access" , "POST /api/admin/users/{user_id}/revoke-access" , apidoc.Op{
 		Summary: "Revoke a user's access, for many at once",
 		Description: "Runs POST /api/admin/users/{user_id}/revoke-access once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
@@ -507,6 +545,13 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Access: apidoc.Public,
 		Errors: []int{ 400 , 403 },
 	} , handlers.redeemLoginLink , sameOrigin( loginElsewhere ) )
+	apidoc.Mount( app , "POST" , "/api/login/two-factor" , apidoc.Op{
+		Summary: "Finish a sign-in with a code",
+		Tag: "Sign-in",
+		Access: apidoc.Public,
+		Feature: "two_factor",
+		Errors: []int{ 400 , 403 },
+	} , handlers.finishSignIn , sameOrigin( loginElsewhere ) )
 	apidoc.Mount( app , "POST" , "/api/logout" , apidoc.Op{
 		Summary: "Sign out",
 		Tag: "Account",

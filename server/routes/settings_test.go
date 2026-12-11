@@ -44,6 +44,7 @@ func useDefaults( t *testing.T ) {
 	// whatever that was.
 	pinned , _ , err := config.EditChanges( defaults , map[string]any{
 		"auth.api_keys": true ,
+		"auth.two_factor": true ,
 	} , "defaults.yaml" , false )
 	if err != nil { t.Fatal( err ) }
 	config.UseEmbedded( pinned , header )

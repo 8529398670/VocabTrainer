@@ -251,6 +251,16 @@ const Dom = {
     }
   },
 
+  // Saves text as a file, for what is better kept than copied.
+  download( name , text ) {
+    const url = URL.createObjectURL( new Blob( [ text ] , { type: "text/plain" } ) );
+    const link = this.el( "a" , { attrs: { href: url , download: name } } );
+    document.body.appendChild( link );
+    link.click();
+    link.remove();
+    URL.revokeObjectURL( url );
+  },
+
   // A byte count as people read it: 1.5 MB.
   size( bytes ) {
     const units = [ [ 1 << 30 , "ui.size_gb" ] , [ 1 << 20 , "ui.size_mb" ] , [ 1 << 10 , "ui.size_kb" ] ];

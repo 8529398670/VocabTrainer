@@ -57,11 +57,16 @@ const App = {
       App.copyFrom( "my-link-value" , "my-link-copied" );
     } );
 
+    // Two-factor sign-in: the card, or the seat's note (two_factor.js).
+    TwoFactor.init( me );
     await Keys.init( me );
     // The ProjectPortal card: the owner's only, and portal.js checks that.
+    // In the control session, Connect needs two-factor on when
+    // instances.owner_two_factor_required is set (routes/portal.go).
     await Portal.init( me );
-    // The owner's seat gets the way back to the Instances screen.
-    await Instances.init( me );
+    // The owner's seat gets the way back to the Instances screen. The
+    // control session's Instances screen is owner.html, not this page.
+    if ( me.scope !== "c" ) await Instances.init( me );
 
     if ( !this.isAdminRole( me.role ) || me.scope === "c" ) return;
 
@@ -292,6 +297,22 @@ const App = {
         } },
       } );
 
+      // Only for someone who lost their phone and their recovery codes. Who
+      // may reset whom follows the ladder; the owner's is shell-only
+      // (manage reset-2fa).
+      const resetButton = !( user.two_factor && App.mayManage( user ) ) ? null : Dom.el( "button" , {
+        class: "secondary small",
+        text: I18n.get( "admin.reset_two_factor_button" ),
+        on: { click: async function () {
+          const question = I18n.get( "admin.reset_two_factor_confirm" ).replace( "{name}" , function () { return user.display_name; } );
+          if ( window.confirm( question ) === false ) return;
+          try {
+            await Api.resetTwoFactor( user.id );
+            await App.refreshUsers();
+          } catch ( error ) { App.showError( error.message ); }
+        } },
+      } );
+
       const toggleButton = !App.mayManage( user ) ? null : Dom.el( "button" , {
         class: "secondary small",
         text: I18n.get( user.disabled ? "admin.enable_button" : "admin.disable_button" ),
@@ -308,9 +329,11 @@ const App = {
       body.appendChild( Dom.el( "tr" , { children: [
         Dom.el( "td" , { text: user.display_name } ),
         Dom.el( "td" , { text: user.role } ),
-        Dom.el( "td" , { text: I18n.get( statusKey ) + ( user.kind === "service" ? " · " + I18n.get( "admin.service_badge" ) : "" ) } ),
+        Dom.el( "td" , { text: I18n.get( statusKey )
+          + ( user.kind === "service" ? " · " + I18n.get( "admin.service_badge" ) : "" )
+          + ( user.two_factor ? " · " + I18n.get( "admin.two_factor_badge" ) : "" ) } ),
         Dom.el( "td" , { children: [
-          Dom.el( "div" , { class: "row-actions" , children: [ reissueButton , toggleButton ].filter( Boolean ) } ),
+          Dom.el( "div" , { class: "row-actions" , children: [ reissueButton , resetButton , toggleButton ].filter( Boolean ) } ),
         ] } ),
       ] } ) );
     } );

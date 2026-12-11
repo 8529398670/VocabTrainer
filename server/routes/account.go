@@ -29,6 +29,8 @@ type meReply struct {
 	Owner              bool                  `json:"owner" jsonschema_description:"Whether this is the owner's account: the same as is_owner, under portal contract v3's name."`
 	Kind               string                `json:"kind" jsonschema:"enum=person,enum=service,enum=owner" jsonschema_description:"person, or service for an account that only has API keys and is never signed into (ProjectPortal's own)."`
 	Maintenance        string                `json:"maintenance" jsonschema:"enum=none,enum=read_only,enum=full" jsonschema_extras:"x-feature=maintenance"`
+	TwoFactor          bool                  `json:"two_factor" jsonschema_extras:"x-feature=two_factor"`
+	TwoFactorEnabled   bool                  `json:"two_factor_enabled" jsonschema_extras:"x-feature=two_factor"`
 	Auth               string                `json:"auth"`
 	APIKeysEnabled     bool                  `json:"api_keys_enabled" jsonschema_extras:"x-feature=api_keys"`
 	LogsEnabled        bool                  `json:"logs_enabled" jsonschema_extras:"x-feature=logs"`
@@ -121,6 +123,8 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 		ShowAbout:          cfg.ShowAbout,
 		OpenapiURL:         handlers.openAPIURL(),
 		APIDocURL:          handlers.apiDocURL(),
+		TwoFactor:          user.TwoFactorOn(),
+		TwoFactorEnabled:   cfg.TwoFactorEnabled,
 		Auth:               actor.Method(),
 		APIKeysEnabled:     cfg.APIKeysEnabled,
 		// Whether track.js sends anything, and whether it sends clicks.

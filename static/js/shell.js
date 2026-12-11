@@ -19,6 +19,14 @@ const Shell = {
     { href: "/account.html", key: "nav.account",  icon: "○" },
   ],
 
+  // The owner's control session holds no instance's data, so it has two
+  // screens only: Instances (owner.html) and its own Account, where its API
+  // keys, ProjectPortal card and two-factor sign-in live.
+  controlTabs: [
+    { href: "/owner/instances", key: "nav.instances", icon: "▦" },
+    { href: "/account.html",    key: "nav.account",   icon: "○" },
+  ],
+
   // Theme is applied before anything is fetched, from the copy kept in
   // localStorage. The authoritative value lives on the server with the rest
   // of the settings, but waiting for it would mean a light flash on every
@@ -44,11 +52,11 @@ const Shell = {
     }
   },
 
-  renderTabs( currentPath ) {
+  renderTabs( currentPath , tabs ) {
     const bar = Dom.get( "tabbar" );
     if ( !bar ) return;
     Dom.clear( bar );
-    this.tabs.forEach( function ( tab ) {
+    ( tabs || this.tabs ).forEach( function ( tab ) {
       const link = Dom.el( "a" , {
         attrs: { href: tab.href },
         children: [
@@ -93,9 +101,10 @@ const Shell = {
     }
 
     // The owner's control session holds no instance's data, so none of the
-    // trainer's screens can work in it: its one screen is Instances
-    // (owner.html, spec 14-instances.md).
-    if ( identity && identity.authenticated && identity.scope === "c" ) {
+    // trainer's screens can work in it: its screens are Instances
+    // (owner.html, spec 14-instances.md) and Account.
+    const inControl = !!( identity && identity.authenticated && identity.scope === "c" );
+    if ( inControl && currentPath !== "/account.html" ) {
       window.location.replace( "/owner/instances" );
       return;
     }
@@ -103,7 +112,7 @@ const Shell = {
     const signedIn = !!( identity && identity.authenticated );
     if ( signedIn ) {
       this.user = identity;
-      this.renderTabs( currentPath );
+      this.renderTabs( currentPath , inControl ? this.controlTabs : this.tabs );
     }
 
     I18n.apply();
@@ -147,7 +156,13 @@ const Shell = {
     button.addEventListener( "click" , async function () {
       button.disabled = true;
       try {
-        await Api.redeemLogin( credential );
+        const result = await Api.redeemLogin( credential );
+        // An account with two-factor on is not signed in yet: the link is
+        // spent, and the code finishes it (two_factor.js).
+        if ( result && result.two_factor ) {
+          TwoFactor.ask( result.challenge );
+          return;
+        }
         window.location.replace( "/" );
       } catch ( error ) {
         // Every bad link gets the same answer from the server, on purpose;

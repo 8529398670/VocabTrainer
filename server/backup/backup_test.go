@@ -267,6 +267,8 @@ func TestRestoreMovesAnOldBackupOntoTheCurrentKey( t *testing.T ) {
 	iid , store , release := newInstance( t , manager , "North" )
 	user , err := models.CreateUser( store , "Second factor" , models.RoleUser )
 	if err != nil { t.Fatal( err ) }
+	secret , err := models.StartTwoFactorSetup( store , user.ID )
+	if err != nil { t.Fatal( err ) }
 	made , err := Create( manager , cfg , Options{} )
 	if err != nil { t.Fatal( err ) }
 	release()
@@ -287,6 +289,8 @@ func TestRestoreMovesAnOldBackupOntoTheCurrentKey( t *testing.T ) {
 	stored , err := models.GetUser( reopened_store , user.ID )
 	if err != nil { t.Fatal( err ) }
 	_ = stored
+	opened , err := encryption.ChaChaDecryptBase64String( encryption.SubKey( reopened_store.Root() , encryption.PurposeTOTP ) , stored.TOTPPending )
+	if err != nil || opened != secret { t.Fatalf( "two-factor secret after the move: %q %v" , opened , err ) }
 }
 
 func TestRestoreUsesAKeyPackedInTheBackup( t *testing.T ) {

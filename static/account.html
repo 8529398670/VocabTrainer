@@ -32,6 +32,23 @@
       <p id="invalid-link" class="notice notice-warn" data-i18n="signed_out.invalid_link" hidden></p>
     </section>
 
+    <!-- Asked for during any sign-in on an account with two-factor on; here,
+         the owner's way back from an instance to the Instances screen. See
+         js/two_factor.js. Outside #signed-in, which it replaces on screen. -->
+    <section id="two-factor-step" class="card" hidden>
+      <h2 data-i18n="two_factor.step_heading"></h2>
+      <p data-i18n="two_factor.step_body"></p>
+      <form id="two-factor-step-form" autocomplete="off">
+        <div class="field">
+          <label for="two-factor-step-code" data-i18n="two_factor.code_label"></label>
+          <input id="two-factor-step-code" name="code" autocomplete="one-time-code" autocapitalize="characters"
+                 spellcheck="false" maxlength="24" required />
+        </div>
+        <button type="submit" data-i18n="two_factor.step_button"></button>
+      </form>
+      <p id="two-factor-step-error" class="notice notice-error" role="alert" hidden></p>
+    </section>
+
     <section id="signed-in" hidden>
       <div class="card">
         <h2 data-i18n="account.heading"></h2>
@@ -65,6 +82,64 @@
           <button type="button" id="my-link-copy-button" class="secondary" data-i18n="admin.copy_button"></button>
           <span id="my-link-copied" class="muted" data-i18n="admin.copied_notice" hidden></span>
         </div>
+      </div>
+
+      <!-- Two-factor sign-in (js/two_factor.js): only while auth.two_factor is
+           on, for someone signed in by session who is not the owner's seat. -->
+      <div class="card" id="two-factor-panel" hidden>
+        <h2 data-i18n="two_factor.heading"></h2>
+        <p class="muted" data-i18n="two_factor.description"></p>
+        <p><span id="two-factor-status" class="badge"></span></p>
+        <button type="button" id="two-factor-start-button" data-i18n="two_factor.start_button" hidden></button>
+        <p id="two-factor-saved" class="notice notice-ok" data-i18n="ui.saved" hidden></p>
+
+        <div id="two-factor-setup" hidden>
+          <p data-i18n="two_factor.setup_scan"></p>
+          <canvas id="two-factor-qr" class="qr-code" role="img" data-i18n-attr="aria-label:two_factor.qr_label"></canvas>
+          <div class="notice notice-link">
+            <p data-i18n="two_factor.setup_manual"></p>
+            <code id="two-factor-secret"></code>
+            <button type="button" id="two-factor-secret-copy" class="secondary" data-i18n="two_factor.copy_secret_button"></button>
+            <span id="two-factor-secret-copied" class="muted" data-i18n="admin.copied_notice" hidden></span>
+          </div>
+          <form id="two-factor-confirm-form" autocomplete="off">
+            <div class="field">
+              <label for="two-factor-code" data-i18n="two_factor.setup_code_label"></label>
+              <input id="two-factor-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+            </div>
+            <button type="submit" data-i18n="two_factor.confirm_button"></button>
+          </form>
+        </div>
+
+        <!-- Shown once, straight after turning it on. -->
+        <div id="two-factor-recovery" class="notice notice-link" hidden>
+          <p data-i18n="two_factor.recovery_notice"></p>
+          <code id="two-factor-recovery-codes" class="recovery-codes"></code>
+          <div class="row-actions">
+            <button type="button" id="two-factor-recovery-copy" class="secondary" data-i18n="two_factor.copy_button"></button>
+            <button type="button" id="two-factor-recovery-download" class="secondary" data-i18n="two_factor.download_button"></button>
+            <button type="button" id="two-factor-recovery-done" data-i18n="two_factor.done_button"></button>
+          </div>
+          <span id="two-factor-recovery-copied" class="muted" data-i18n="admin.copied_notice" hidden></span>
+        </div>
+
+        <form id="two-factor-disable-form" autocomplete="off" hidden>
+          <div class="field">
+            <label for="two-factor-disable-code" data-i18n="two_factor.code_label"></label>
+            <input id="two-factor-disable-code" name="code" autocomplete="one-time-code" autocapitalize="characters"
+                   spellcheck="false" maxlength="24" required />
+          </div>
+          <button type="submit" class="secondary" data-i18n="two_factor.disable_button"></button>
+        </form>
+
+        <p id="two-factor-error" class="notice notice-error" role="alert" hidden></p>
+      </div>
+
+      <!-- The owner inside an instance has no two-factor of its own: this
+           points to where it is. -->
+      <div class="card" id="two-factor-seat-panel" hidden>
+        <h2 data-i18n="two_factor.heading"></h2>
+        <p class="muted" data-i18n="two_factor.seat_note"></p>
       </div>
 
       <!-- API keys, for scripts and other services. Built by keys.js, and
@@ -260,6 +335,7 @@
 
   <nav class="tabbar" id="tabbar" hidden></nav>
 
+  <script src="/vendor/qrcode.js"></script>
   <script src="/js/dom.js"></script>
   <script src="/js/i18n.js"></script>
   <script src="/js/api.js"></script>
@@ -267,6 +343,8 @@
   <script src="/js/keys.js"></script>
   <script src="/js/portal.js"></script>
   <script src="/js/instances.js"></script>
+  <script src="/js/qr.js"></script>
+  <script src="/js/two_factor.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

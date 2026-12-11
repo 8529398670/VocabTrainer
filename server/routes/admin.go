@@ -32,6 +32,7 @@ type userRow struct {
 	Expired         bool                  `json:"expired" jsonschema_description:"Whether expires_at has passed."`
 	Owner           bool                  `json:"owner"`
 	Kind            string                `json:"kind" jsonschema:"enum=person,enum=service,enum=owner" jsonschema_description:"person; service for an account with API keys only (ProjectPortal's own); owner for the owner's own account in an instance."`
+	TwoFactor       bool                  `json:"two_factor" jsonschema_extras:"x-feature=two_factor"`
 	LoginLink       *models.LoginLinkInfo `json:"login_link" jsonschema_description:"The account's live login link, or null."`
 }
 
@@ -98,6 +99,7 @@ func userRowsIn( store *db.Store , query string ) ( rows []userRow , err error )
 			Expired:         user.Expired(),
 			Owner:           user.ID == owner_id,
 			Kind:            user.KindOrPerson(),
+			TwoFactor:       user.TwoFactorOn(),
 			LoginLink:       login_link,
 		} )
 	}
@@ -478,6 +480,39 @@ func ( handlers *Handlers ) revokeAccess( c fiber.Ctx , in *userIDPath ) ( reply
 	return
 }
 
+// resetTwoFactor is for someone who lost both the phone and the recovery codes.
+// Who may reset whom lives in models.ResetTwoFactor.
+//
+// @route("POST /api/admin/users/{user_id}/reset-two-factor", summary="Turn off an account's two-factor",
+//     bulk=True,
+//     tag="Admin", role=ADMIN, feature="two_factor",
+//     description="For someone who lost both their phone and their recovery codes: switches their "
+//         "two-factor sign-in off so a login link lets them in again. Only the owner resets an admin's; "
+//         "the owner's is reset from a shell.",
+// )
+func ( handlers *Handlers ) resetTwoFactor( c fiber.Ctx , in *userIDPath ) ( reply *okReply , err error ) {
+	reset_err := models.ResetTwoFactor( handlers.store( c ) , in.UserID , security.UserFrom( c ).ID )
+	switch {
+	case errors.Is( reset_err , db.ErrNotFound ):
+		err = refuse( fiber.StatusNotFound , "no such user" )
+		return
+	case errors.Is( reset_err , models.ErrResetSelf ):
+		err = refuse( fiber.StatusBadRequest , "you cannot reset your own two-factor sign-in" )
+		return
+	case errors.Is( reset_err , models.ErrOwnerProtected ):
+		err = refuse( fiber.StatusForbidden , "the owner's two-factor sign-in can only be reset from a shell" ).coded( apidoc.CodeOwnerProtected )
+		return
+	case errors.Is( reset_err , models.ErrOwnerRequired ):
+		err = refuse( fiber.StatusForbidden , "only the owner can reset an admin's two-factor sign-in" ).coded( apidoc.CodeOwnerRequired )
+		return
+	case reset_err != nil:
+		err = reset_err
+		return
+	}
+	handlers.audit( c , logs.KindAdmin , "two-factor reset" , fiber.Map{ "user_id": in.UserID } )
+	reply = &okReply{ Ok: true }
+	return
+}
 
 type deleteUserReply struct {
 	Ok      bool           `json:"ok"`

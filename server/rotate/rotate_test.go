@@ -31,6 +31,7 @@ type deployment struct {
 	// the second a webhook, control.db a webhook of its own.
 	iids   [2]string
 	users  [2]uint64
+	secret string
 }
 
 // newDeployment is a real config.yaml and secret.key, so that LoadPath can do
@@ -75,6 +76,7 @@ func newDeploymentWith( t *testing.T , encrypt_at_rest bool ) ( result *deployme
 		if user_err != nil { t.Fatal( user_err ) }
 		result.users[ index ] = user.ID
 		if index == 0 {
+			if result.secret , user_err = models.StartTwoFactorSetup( store , user.ID ); user_err != nil { t.Fatal( user_err ) }
 		}
 		release()
 	}
@@ -122,6 +124,10 @@ func ( d *deployment ) assertWhole( t *testing.T ) ( cfg *config.Config ) {
 		user , get_err := models.GetUser( store , d.users[ index ] )
 		if get_err != nil { t.Fatalf( "instance %s: %v" , iid , get_err ) }
 		_ = user
+		if index == 0 {
+			opened , open_err := encryption.ChaChaDecryptBase64String( encryption.SubKey( store.Root() , encryption.PurposeTOTP ) , user.TOTPPending )
+			if open_err != nil || opened != d.secret { t.Fatalf( "two-factor secret: %q %v" , opened , open_err ) }
+		}
 		release()
 	}
 

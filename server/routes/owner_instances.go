@@ -124,6 +124,10 @@ func ( handlers *Handlers ) createInstance( c fiber.Ctx , in *createInstanceRequ
 		err = refuse( fiber.StatusBadRequest , "admin_name must be 1-80 characters" )
 		return
 	}
+	if handlers.cfg().Instances.OwnerTwoFactorRequired && len( handlers.Instances.List() ) > 0 && handlers.controlOwnerTwoFactorOn( c ) == false {
+		err = refuse( fiber.StatusForbidden , "turn two-factor sign-in on for your account before making a second instance" + handlers.twoFactorOffHint() ).coded( apidoc.CodeTwoFactorNeeded )
+		return
+	}
 	instance , create_err := handlers.Instances.Create( in.Name )
 	if errors.Is( create_err , instances.ErrBadName ) {
 		err = refuse( fiber.StatusBadRequest , create_err.Error() )
@@ -165,6 +169,17 @@ func portalKeyIn( c fiber.Ctx , store *db.Store ) ( reply *newAPIKeyReply , err 
 	credential , key , user , err := models.ConnectPortalFromControl( store , caller.User.DisplayName , ttl )
 	if err != nil { return }
 	reply = &newAPIKeyReply{ apiKeyRow: newAPIKeyRow( key , user.DisplayName ) , Credential: credential }
+	return
+}
+
+// controlOwnerTwoFactorOn says whether the control owner has two-factor
+// sign-in on (INST-23): the caller is either that owner or a control key.
+func ( handlers *Handlers ) controlOwnerTwoFactorOn( c fiber.Ctx ) ( on bool ) {
+	store := handlers.store( c )
+	owner_id , err := models.OwnerID( store )
+	if err != nil || owner_id == 0 { return }
+	owner , err := models.GetUser( store , owner_id )
+	on = err == nil && owner != nil && owner.TwoFactorOn()
 	return
 }
 

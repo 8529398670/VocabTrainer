@@ -69,6 +69,9 @@ var (
 	// whoever set it would be undone by the person it was meant to stop.
 	ErrExpirySelf = errors.New( "you cannot change when your own account expires" )
 
+	// ErrResetSelf is the refusal for resetting your own 2FA: that would skip
+	// the code turning it off asks for.
+	ErrResetSelf = errors.New( "you cannot reset your own two-factor sign-in" )
 )
 
 // ownerIDTx reads the marker inside the caller's transaction. Zero means no
@@ -293,10 +296,24 @@ func MoveOwnerToControl( instance *db.Store , control *db.Store ) ( control_owne
 	if control_owner_id , err = OwnerID( control ); err != nil { return }
 	if owner.IsSeat() && control_owner_id != 0 { return }
 
+	reseal := func( sealed string , purpose string ) ( result string , reseal_err error ) {
+		if sealed == "" { return }
+		plain , open_err := encryption.ChaChaDecryptBase64String( encryption.SubKey( instance.Root() , purpose ) , sealed )
+		if open_err != nil {
+			reseal_err = open_err
+			return
+		}
+		result , reseal_err = encryption.ChaChaEncryptString( encryption.SubKey( control.Root() , purpose ) , plain )
+		return
+	}
 	moved := &User{
 		DisplayName:     owner.DisplayName,
 		Role:            RoleAdmin,
+		TOTPLastStep:    owner.TOTPLastStep,
+		RecoveryHashes:  owner.RecoveryHashes,
 	}
+	if moved.TOTPSecret , err = reseal( owner.TOTPSecret , encryption.PurposeTOTP ); err != nil { return }
+	if moved.TOTPPending , err = reseal( owner.TOTPPending , encryption.PurposeTOTP ); err != nil { return }
 
 	if control_owner_id == 0 {
 		err = control.Write( func( tx *db.Tx ) ( tx_err error ) {
@@ -319,6 +336,7 @@ func MoveOwnerToControl( instance *db.Store , control *db.Store ) ( control_owne
 		seat.DisplayName = "Owner"
 		seat.ExpiresAt = nil
 		seat.DisabledAt = nil
+		seat.TOTPSecret , seat.TOTPPending , seat.TOTPLastStep , seat.RecoveryHashes = "" , "" , 0 , nil
 		return nil
 	} )
 	return

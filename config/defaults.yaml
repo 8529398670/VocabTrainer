@@ -217,6 +217,13 @@ auth:
   api_key_ttl_seconds: 7776000     # 90 days
 
 
+  # Two-factor sign-in with an authenticator app, which each person turns on
+  # for themselves. It is asked for on every browser sign-in -- password,
+  # login link, and invite link -- never for an API key. false stops offering
+  # it and stops asking for it, so accounts that turned it on then sign in
+  # without a code; the secrets stay, so switching it back on restores them.
+  # [live]
+  two_factor: true
 
 
 # The activity log: every request, every sign-in and admin action, and what

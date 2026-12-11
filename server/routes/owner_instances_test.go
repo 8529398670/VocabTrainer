@@ -2,6 +2,7 @@ package routes
 
 import (
 	json "encoding/json"
+	fmt "fmt"
 	http "net/http"
 	strings "strings"
 	testing "testing"
@@ -81,6 +82,13 @@ func TestControlReachesNoInstanceRoute( t *testing.T ) {
 func TestASecondInstanceNeedsTheOwnersTwoFactor( t *testing.T ) {
 	fixture := newAuthFixture( t )
 	claire , _ := controlOwner( t , fixture )
+	fixture.cfg.Instances.OwnerTwoFactorRequired = true
+	if status , reply := send( t , claire , "/api/owner/instances" , fiber.Map{ "name": "North" } ); status != fiber.StatusForbidden || reply[ "code" ] != "two_factor_needed" || strings.Contains( fmt.Sprint( reply ) , "Settings" ) { t.Fatalf( "%d %v" , status , reply ) }
+	// With two-factor switched off the owner cannot turn it on, so the refusal says where to switch it on.
+	fixture.cfg.TwoFactorEnabled = false
+	if status , reply := send( t , claire , "/api/owner/instances" , fiber.Map{ "name": "North" } ); status != fiber.StatusForbidden || !strings.Contains( fmt.Sprint( reply ) , "switch two_factor on in Settings" ) { t.Fatalf( "two-factor off: %d %v" , status , reply ) }
+	fixture.cfg.TwoFactorEnabled = true
+	fixture.cfg.Instances.OwnerTwoFactorRequired = false
 	status , reply := send( t , claire , "/api/owner/instances" , fiber.Map{ "name": "North" , "admin_name": "Nadia" } )
 	if status != fiber.StatusCreated { t.Fatalf( "%d %v" , status , reply ) }
 	iid := reply[ "iid" ].( string )
@@ -155,6 +163,17 @@ func TestAnUnknownInstanceLooksLikeAWrongLink( t *testing.T ) {
 }
 
 
+// Guess limits count per instance: account ids repeat across instances.
+func TestGuessLimitsArePerInstance( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	other , _ , _ := secondInstance( t , fixture )
+	ours := models.ScopedID{ Scope: fixture.store.Scope() , ID: 2 }
+	theirs := models.ScopedID{ Scope: other.IID , ID: 2 }
+	for range models.AttemptMaxFailures + 1 {
+		if fixture.handlers.Codes.Reserve( ours ) { fixture.handlers.Codes.Settle( ours , models.AttemptFailed ) }
+	}
+	if fixture.handlers.Codes.Reserve( theirs ) == false { t.Fatal( "locking out an account locked out the same id in another instance" ) }
+}
 
 // An instance at its max_accounts takes no more; the seat does not count.
 func TestAnInstanceStopsAtItsAccountLimit( t *testing.T ) {
@@ -223,5 +242,20 @@ func TestAControlKeyListsCreatesRenamesAndAppointsOnly( t *testing.T ) {
 	own , _ , err := models.IssueAPIKey( fixture.handlers.Instances.Control() , owner.ID , "mine" , models.RoleAdmin , time.Hour )
 	if err != nil { t.Fatal( err ) }
 	if status , _ = fixture.withKey( t , own , http.MethodGet , "/api/owner/instances" , nil ); status != fiber.StatusNotFound { t.Fatalf( "the owner's own key listed instances: %d" , status ) }
+}
+
+// Connecting the portal in control, and a second instance made by its key,
+// both wait for the owner's two-factor (spec INST-23).
+func TestAControlKeyWaitsForTheOwnersTwoFactor( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	claire , _ := controlOwner( t , fixture )
+	fixture.cfg.Instances.OwnerTwoFactorRequired = true
+	if status , reply := send( t , claire , "/api/owner/portal/connect" , fiber.Map{ "days": 30 } ); status != fiber.StatusForbidden || reply[ "code" ] != "two_factor_needed" { t.Fatalf( "connect without two-factor: %d %v" , status , reply ) }
+	fixture.cfg.Instances.OwnerTwoFactorRequired = false
+	_ , connected := send( t , claire , "/api/owner/portal/connect" , fiber.Map{ "days": 30 } )
+	fixture.cfg.Instances.OwnerTwoFactorRequired = true
+	if status , reply := fixture.withKey( t , connected[ "credential" ].( string ) , http.MethodPost , "/api/owner/instances" , fiber.Map{ "name": "North" } ); status != fiber.StatusForbidden || reply[ "code" ] != "two_factor_needed" { t.Fatalf( "a key's second instance without the owner's two-factor: %d %v" , status , reply ) }
+	// Inside an instance, Connect is as before instances: no two-factor asked.
+	if status , reply := send( t , fixture.signIn( t , fixture.owner.ID ) , "/api/owner/portal/connect" , fiber.Map{ "days": 30 } ); status != fiber.StatusCreated { t.Fatalf( "connect as the seat: %d %v" , status , reply ) }
 }
 

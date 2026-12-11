@@ -63,6 +63,7 @@ func revokeAllCredentials( store *db.Store , user_id uint64 , allow_owner bool ,
 		if tx_err = mayActOnTx( tx , actor_id , user ); tx_err != nil { return }
 		if revoked.Sessions , tx_err = destroySessionsForUser( tx , user_id ); tx_err != nil { return }
 		if revoked.LoginLinks , tx_err = deletePendingLoginTokens( tx , user_id ); tx_err != nil { return }
+		if tx_err = deleteChallengesForUser( tx , user_id ); tx_err != nil { return }
 
 		live := []*APIKey{}
 		tx_err = tx.ForEach( db.BucketAPIKeys ,
@@ -126,6 +127,7 @@ func DeleteUser( store *db.Store , user_id uint64 , actor_id uint64 ) ( removed 
 
 		if removed.Sessions , tx_err = destroySessionsForUser( tx , user_id ); tx_err != nil { return }
 		if removed.LoginLinks , tx_err = deleteLoginTokensForUser( tx , user_id ); tx_err != nil { return }
+		if tx_err = deleteChallengesForUser( tx , user_id ); tx_err != nil { return }
 		// Before the key rows go: voidWhatKeysMadeTx finds the keys by
 		// account, and what they made in other accounts ends with them (S22).
 		if tx_err = voidWhatKeysMadeTx( tx , user_id ); tx_err != nil { return }
@@ -142,3 +144,36 @@ func DeleteUser( store *db.Store , user_id uint64 , actor_id uint64 ) ( removed 
 	return
 }
 
+// ResetTwoFactor takes 2FA off an account whose person lost both the phone and
+// the recovery codes. Sign-ins waiting on a code end with it, and so does every
+// session the account holds.
+//
+// actor_id is who is asking. Zero means the operator, through the CLI or the
+// control socket, who may reset anyone: that is the way back for an owner
+// locked out. Through the web the rules are DeleteUser's, because this lets
+// someone in who could not get in before:
+//
+//   - nobody resets themselves (ErrResetSelf);
+//   - nobody resets the owner (ErrOwnerProtected);
+//   - only the owner resets another admin (ErrOwnerRequired).
+func ResetTwoFactor( store *db.Store , user_id uint64 , actor_id uint64 ) ( err error ) {
+	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
+		key := encryption.Uint64ToBytes( user_id )
+		target := &User{}
+		if tx_err = tx.Get( db.BucketUsers , key , target ); tx_err != nil { return }
+		if actor_id != 0 && actor_id == user_id {
+			tx_err = ErrResetSelf
+			return
+		}
+		if tx_err = mayActOnTx( tx , actor_id , target ); tx_err != nil { return }
+		clearTwoFactor( target )
+		if tx_err = tx.Put( db.BucketUsers , key , target ); tx_err != nil { return }
+		if tx_err = deleteChallengesForUser( tx , user_id ); tx_err != nil { return }
+		// S15: a reset is the way back in for someone who lost their device,
+		// and the device may be in someone else's hands. Every session the
+		// account holds ends with it; they sign in afresh.
+		_ , tx_err = destroySessionsForUser( tx , user_id )
+		return
+	} )
+	return
+}

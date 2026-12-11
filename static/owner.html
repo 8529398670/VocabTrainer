@@ -29,6 +29,9 @@
       </span>
       <span class="navbar-text small" data-i18n="nav.owner_heading"></span>
       <span id="who-am-i" class="navbar-text small ms-auto"></span>
+      <!-- The control session's own Account page: API keys, ProjectPortal and
+           two-factor sign-in (account.html; Shell.boot lets control in there). -->
+      <a id="account-link" href="/account.html" class="btn btn-sm btn-outline-secondary" data-i18n="nav.account" hidden></a>
       <button type="button" id="logout-button" class="btn btn-sm btn-outline-secondary" data-i18n="account.logout_button" hidden></button>
     </div>
   </nav>
@@ -42,6 +45,23 @@
     </section>
 
     <div id="error-banner" class="alert alert-danger" role="alert" hidden></div>
+
+    <!-- Asked for if a hand-off lands on an account with two-factor on; see
+         js/two_factor.js. -->
+    <section id="two-factor-step" class="card" hidden>
+      <div class="card-body">
+        <h2 class="h5 card-title" data-i18n="two_factor.step_heading"></h2>
+        <p data-i18n="two_factor.step_body"></p>
+        <form id="two-factor-step-form" autocomplete="off">
+          <div class="mb-3">
+            <label for="two-factor-step-code" class="form-label" data-i18n="two_factor.code_label"></label>
+            <input id="two-factor-step-code" class="form-control" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" required />
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="two_factor.step_button"></button>
+        </form>
+        <div id="two-factor-step-error" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+      </div>
+    </section>
 
     <section id="instances-panel" hidden>
       <h1 class="h3" data-i18n="instances.heading"></h1>
@@ -155,6 +175,7 @@
   <script src="/js/i18n.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/instances.js"></script>
+  <script src="/js/two_factor.js"></script>
   <script src="/js/owner.js"></script>
 </body>
 </html>
