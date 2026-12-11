@@ -22,6 +22,30 @@ nav:
   stats: "Progress"
   settings: "Settings"
   account: "Account"
+  # The owner's control session: every instance.
+  owner_heading: "Owner"
+  instances: "Instances"
+
+# Short confirmations and the shared bits of the owner's Instances screen
+# (owner.html), whose helpers come from the template's dom.js.
+ui:
+  # Sizes, as Dom.size writes them.
+  size_b: "{count} B"
+  size_kb: "{count} KB"
+  size_mb: "{count} MB"
+  size_gb: "{count} GB"
+  saved: "Saved."
+  copied: "Copied."
+  copy: "Copy"
+  # The ... button on a table row. {name} is the row.
+  more_actions: "More actions for {name}"
+  # Where the browser refuses to copy (plain http), the text is selected instead.
+  copy_hint: "Selected. Press Ctrl+C, or Cmd+C on a Mac, to copy."
+  no_matches: "Nothing matches."
+  loading: "Loading"
+  cancel: "Cancel"
+  save: "Save"
+  confirm: "Yes, go ahead"
 
 signed_out:
   heading: "You are not signed in"
@@ -257,6 +281,7 @@ admin:
   role_user: "user"
   role_viewer: "viewer"
   role_admin: "admin"
+  role_instance_admin: "instance admin"
   create_button: "Create login link"
   link_notice: "Send this one-time link. It is shown once and cannot be recovered."
   copy_button: "Copy"
@@ -421,6 +446,17 @@ api_keys:
   sign_in_confirm: "Let this key make sign-in links for your account? Whoever holds the key could then open a browser signed in as you, with everything you can do there. Each link works once, for 15 minutes. You can turn this off again at any time."
   sign_in_turned_on: "This key can now make sign-in links."
   sign_in_turned_off: "This key can no longer make sign-in links. Any unused link it made has stopped working."
+  # The owner's switch for letting one of the owner's admin keys mint keys
+  # for other accounts, as an outside admin tool needs.
+  mint_off_button: "Key minting: off"
+  mint_on_button: "Key minting: on"
+  status_mint: "mints keys"
+  minted_by: "minted by key {key}"
+  status_agent: "agent key"
+  agent_minted_by: "made through MCP by key {key}"
+  mint_confirm: "Let this key mint and revoke API keys for every other account? Whoever holds it can then act as anyone but you, through the keys it makes. Every key it mints is revoked when you revoke this one."
+  mint_turned_on: "This key can now mint keys."
+  mint_turned_off: "This key can no longer mint keys. The keys it already minted keep working until you revoke this one."
   revoke_button: "Revoke"
   # Empty this string to stop asking for confirmation before revoking.
   revoke_confirm: "Revoke this key? Anything using it stops working immediately."
@@ -457,6 +493,65 @@ portal:
   owner_sign_in_help: "Lets ProjectPortal's account make one-time, 15-minute login links for you, the owner, so Join and Open there sign you in here as yourself. Anyone who takes over ProjectPortal gets the same way in. Two-factor sign-in still asks for your code."
   owner_sign_in_on: "ProjectPortal can sign you in."
   owner_sign_in_off: "ProjectPortal can no longer sign you in."
+
+# The owner's Instances screen (static/js/instances.js; spec 14-instances.md).
+# Only the owner's control session sees it. {name} is an instance's name.
+instances:
+  heading: "Instances"
+  description: "Each instance is a separate set of accounts and data. Nobody in one can see another, or learn that it exists."
+  create_heading: "New instance"
+  name_label: "Name"
+  admin_name_label: "Its first instance admin"
+  admin_name_placeholder: "Instance admin"
+  create_button: "Create instance"
+  created_notice: "{name} is ready. Send this login link to its instance admin now: it is shown once."
+  empty: "No instances yet."
+  table_name: "Instance"
+  table_status: "Status"
+  table_accounts: "Accounts"
+  table_storage: "Storage"
+  table_created: "Created"
+  table_actions: "Actions"
+  status_active: "Active"
+  status_archived: "Archived"
+  status_offline: "Being restored"
+  status_purged: "Deleted"
+  # {free} and {total} are sizes.
+  disk_line: "{free} free of {total} on this server's disk."
+  enter_button: "Open"
+  back_button: "Back to Instances"
+  admins_button: "Instance admins"
+  admins_heading: "Instance admins of {name}"
+  admins_label: "Accounts"
+  admins_help: "Ticked accounts manage everyone in this instance. Unticking one makes it an admin."
+  rename_button: "Rename"
+  rename_heading: "Rename instance"
+  limits_button: "Limits"
+  limits_heading: "Limits for {name}"
+  max_accounts_label: "Most accounts"
+  storage_mb_label: "Most file storage (MB)"
+  requests_label: "Most requests a minute"
+  default_help: "0 uses the server's default."
+  sign_in_button: "Sign-in"
+  sign_in_heading: "Sign-in for {name}"
+  api_keys_off_label: "No API keys here"
+  export_button: "Download"
+  export_heading: "Download {name}"
+  include_key_label: "Include its key"
+  include_key_help: "With its key, the file opens without this server, so anyone holding it can read every account and file in it. Without, only this server can open it."
+  archive_button: "Archive"
+  archive_confirm: "Archive {name}? Everyone in it is signed out and no link or key works. You can bring it back until it is deleted for good."
+  restore_button: "Bring back"
+  legacy_heading: "Links from before instances"
+  legacy_text: "Login links, API keys and browsers from before instances still work, in the instance they were moved into. Turn them off once nobody uses them."
+  legacy_used: "{count} of them used in the last 30 days."
+  legacy_used_none: "None of them used in the last 30 days."
+  legacy_end_button: "Turn them off"
+  legacy_end_confirm: "Turn off every link, key and sign-in from before instances? Anyone still using one will need a new one."
+
+# The Jobs screen (owner only; static/js/jobs.js). A job you add can have a
+# name here, as job_<name> with dashes as underscores; one without shows its
+# own name.
 
 # The page a browser gets when a page load fails (404, 429, 500 and so on).
 # The server renders this, so it works when the app itself cannot load.

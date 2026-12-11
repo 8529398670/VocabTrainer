@@ -23,7 +23,7 @@ type settingsReply struct {
 // )
 func ( handlers *Handlers ) getTrainingSettings( c fiber.Ctx , in *apidoc.None ) ( reply *settingsReply , err error ) {
 	user := security.UserFrom( c )
-	settings , err := models.GetSettings( handlers.Store , user.ID )
+	settings , err := models.GetSettings( handlers.store( c ) , user.ID )
 	if err != nil { return }
 	reply = &settingsReply{ Settings: settings }
 	return
@@ -91,7 +91,7 @@ func ( handlers *Handlers ) postTrainingSettings( c fiber.Ctx , in *settingsRequ
 		HideLevelBadge:   given.HideLevelBadge,
 		Theme:            given.Theme,
 	}
-	if err = models.SaveSettings( handlers.Store , user.ID , &settings ); err != nil { return }
+	if err = models.SaveSettings( handlers.store( c ) , user.ID , &settings ); err != nil { return }
 	reply = &settingsReply{ Settings: &settings }
 	return
 }
@@ -141,13 +141,13 @@ func ( handlers *Handlers ) getStats( c fiber.Ctx , in *localDay ) ( reply *stat
 	now := time.Now().UTC()
 	today := localDate( in.Date , now )
 
-	counts , err := models.CountCards( handlers.Store , user.ID , now )
+	counts , err := models.CountCards( handlers.store( c ) , user.ID , now )
 	if err != nil { return }
-	days , err := models.ListDayStats( handlers.Store , user.ID )
+	days , err := models.ListDayStats( handlers.store( c ) , user.ID )
 	if err != nil { return }
-	today_stat , err := models.GetDayStat( handlers.Store , user.ID , today )
+	today_stat , err := models.GetDayStat( handlers.store( c ) , user.ID , today )
 	if err != nil { return }
-	settings , err := models.GetSettings( handlers.Store , user.ID )
+	settings , err := models.GetSettings( handlers.store( c ) , user.ID )
 	if err != nil { return }
 
 	// Only the recent window is sent. The chart shows weeks, not years, and
@@ -187,9 +187,9 @@ type resetReply struct {
 // )
 func ( handlers *Handlers ) postResetProgress( c fiber.Ctx , in *resetRequest ) ( reply *resetReply , err error ) {
 	user := security.UserFrom( c )
-	cards , err := models.ResetProgress( handlers.Store , user.ID )
+	cards , err := models.ResetProgress( handlers.store( c ) , user.ID )
 	if err != nil { return }
-	if _ , err = models.ResetStats( handlers.Store , user.ID ); err != nil { return }
+	if _ , err = models.ResetStats( handlers.store( c ) , user.ID ); err != nil { return }
 	reply = &resetReply{ Removed: cards }
 	return
 }

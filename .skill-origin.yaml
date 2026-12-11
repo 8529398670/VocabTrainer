@@ -1,7 +1,7 @@
 # Written by the skill that scaffolded this app; `webserver-upgrade` reads and
 # updates it. Commit it: it is how an update knows where this app started.
 skill: go-webserver
-commit: bdc6937c460d388dac30ddfbba4cabd09688c61b
+commit: 1a10454b16f62db151da1db8252c16d477131ccb
 project_name: "VocabTrainer"
 slug: vocabtrainer
 module_path: vocabtrainer

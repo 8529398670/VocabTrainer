@@ -88,8 +88,59 @@ const Api = {
   setKeySignIn( keyId , on ) {
     return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/sign-in" , { may_sign_in: on } );
   },
+  // Whether one of the owner's own admin keys may mint keys for other
+  // accounts (an outside admin tool such as ProjectPortal). Owner only.
+  setKeyMintKeys( keyId , on ) {
+    return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/mint-keys" , { may_mint_keys: on } );
+  },
   revokeKey( keyId )           { return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/revoke" ); },
   deleteKey( keyId )           { return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/delete" ); },
+
+  // Whether one of the owner's own admin keys may mint keys for every other
+  // account (the owner's or an instance admin's switch, on the keys card).
+  setKeyMintKeys( keyId , on ) {
+    return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/mint-keys" , { may_mint_keys: on } );
+  },
+
+  // --- instances --------------------------------------------------------
+  //
+  // The owner's Instances screen (owner.html, instances.js; spec
+  // 14-instances.md): the control session's alone, a 404 to anyone else.
+  instances()                  { return this.request( "/api/owner/instances" ); },
+  ownerStorage()               { return this.request( "/api/owner/storage" ); },
+  createInstance( name , adminName ) {
+    return this.post( "/api/owner/instances" , adminName ? { name: name , admin_name: adminName } : { name: name } );
+  },
+  instancePath( iid , verb )   { return "/api/owner/instances/" + encodeURIComponent( iid ) + "/" + verb; },
+  renameInstance( iid , name ) { return this.post( this.instancePath( iid , "rename" ) , { name: name } ); },
+  setInstanceLimits( iid , limits ) { return this.post( this.instancePath( iid , "limits" ) , limits ); },
+  setInstanceOverrides( iid , overrides ) { return this.post( this.instancePath( iid , "auth-overrides" ) , overrides ); },
+  instanceAccounts( iid )      { return this.request( this.instancePath( iid , "accounts" ) ); },
+  setInstanceAdmin( iid , userId , on ) { return this.post( this.instancePath( iid , "admins" ) , { user_id: userId , on: on } ); },
+  archiveInstance( iid )       { return this.post( this.instancePath( iid , "archive" ) ); },
+  restoreInstance( iid )       { return this.post( this.instancePath( iid , "restore" ) ); },
+  enterInstance( iid )         { return this.post( this.instancePath( iid , "enter" ) ); },
+  backToControl()              { return this.post( "/api/owner/control" ); },
+  endLegacyCredentials()       { return this.post( "/api/owner/instances/legacy-credentials/end" ); },
+  // The export is a file, not JSON: a refusal still is.
+  async exportInstance( iid , includeKey ) {
+    const response = await fetch( this.instancePath( iid , "export" ) , {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify( { include_key: includeKey , csrf_token: this.csrfToken } ),
+    } );
+    if ( !response.ok ) {
+      let payload = {};
+      try {
+        payload = await response.json();
+      } catch ( parseError ) { /* no body to read */ }
+      const error = new Error( payload.error || response.statusText );
+      error.status = response.status;
+      throw error;
+    }
+    return response.blob();
+  },
 
   // --- signing in -------------------------------------------------------
   //
@@ -101,6 +152,8 @@ const Api = {
   redeemLogin( credential ) {
     return this.request( "/api/login" , { method: "POST" , body: { credential: credential } } );
   },
+  // The template's name for redeemLogin, which instances.js calls.
+  login( credential )          { return this.redeemLogin( credential ); },
 
   // --- invite links -----------------------------------------------------
   //

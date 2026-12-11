@@ -11,6 +11,8 @@ import (
 	fiber "github.com/gofiber/fiber/v3"
 
 	apidoc "vocabtrainer/server/apidoc"
+	db "vocabtrainer/server/db"
+	encryption "vocabtrainer/server/encryption"
 	models "vocabtrainer/server/models"
 )
 
@@ -60,6 +62,7 @@ func TestConnectMakesTheServiceAccountAndItsKey( t *testing.T ) {
 		row := item.( map[ string ]any )
 		want := "person"
 		if row[ "id" ] == float64( user_id ) { want = "service" }
+		if row[ "id" ] == float64( fixture.owner.ID ) { want = models.KindOwner }
 		if row[ "kind" ] != want { t.Fatalf( "%v" , row ) }
 	}
 
@@ -108,6 +111,24 @@ func TestAServiceAccountIsNeverSignedInto( t *testing.T ) {
 	if _ , _ , err := models.IssueLoginLink( fixture.store , user_id , models.LoginLinkOptions{ MaxUses: 1 , TTL: time.Minute } ); errors.Is( err , models.ErrServiceAccount ) == false {
 		t.Errorf( "a login link from a shell: %v" , err )
 	}
+}
+
+// A session cannot normally belong to a service account, so this makes one the
+// only way it can happen: an account that became one after signing in. The
+// answer is still the refusal every other way in gives, not a 500.
+func TestTurningOnSignInForAServiceAccountsKeyIsRefused( t *testing.T ) {
+	fixture := newAuthFixture( t )
+	alice := fixture.signIn( t , fixture.alice.ID )
+	_ , key , err := models.IssueAPIKey( fixture.store , fixture.alice.ID , "bot" , models.RoleUser , time.Hour )
+	if err != nil { t.Fatal( err ) }
+	key_id := key.ID
+	err = fixture.store.UpdateValue( db.BucketUsers , encryption.Uint64ToBytes( fixture.alice.ID ) , func() any { return &models.User{} } , func( item any ) ( mutate_err error ) {
+		item.( *models.User ).Kind = models.KindService
+		return
+	} )
+	if err != nil { t.Fatal( err ) }
+	status , reply := send( t , alice , "/api/keys/" + key_id + "/sign-in" , fiber.Map{ "may_sign_in": true } )
+	if status != fiber.StatusForbidden || reply[ "code" ] != apidoc.CodeServiceAccount { t.Fatalf( "%d %v, want 403 service_account" , status , reply ) }
 }
 
 func TestTheServiceAccountIsTheOwnersAlone( t *testing.T ) {

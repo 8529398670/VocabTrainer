@@ -234,6 +234,9 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.Announcement = file.Server.Announcement
 	next.Repo = cleanRepo( file.App.Repo )
 	next.Description = file.App.Description
+	next.Accent = file.App.Accent
+	next.Initials = file.App.Initials
+	next.Look = file.App.Look
 	next.ShowAbout = file.App.ShowAbout
 
 	next.SessionTTL = seconds( file.Auth.SessionTTLSeconds )
@@ -243,6 +246,13 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.InviteTTL = seconds( file.Auth.InviteTTLSeconds )
 	next.APIKeysEnabled = file.Auth.APIKeys
 	next.APIKeyTTL = seconds( file.Auth.APIKeyTTLSeconds )
+
+	// max_open is [restart]: the pool is sized once.
+	next.Instances.OwnerTwoFactorRequired = file.Instances.OwnerTwoFactorRequired
+	next.Instances.PurgeAfter = time.Duration( file.Instances.PurgeAfterDays ) * 24 * time.Hour
+	next.Instances.DefaultMaxAccounts = file.Instances.DefaultMaxAccounts
+	next.Instances.DefaultStorageBytes = int64( file.Instances.DefaultStorageBytes )
+	next.Instances.DefaultRequestsPerMinute = file.Instances.DefaultRequestsPerMinute
 
 	next.Logs.RetentionDays = file.Logs.RetentionDays
 	next.Logs.MaxTotalBytes = int64( file.Logs.MaxTotalMB ) * 1024 * 1024

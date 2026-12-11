@@ -16,9 +16,11 @@ import (
 	fiber "github.com/gofiber/fiber/v3"
 
 	apidoc "vocabtrainer/server/apidoc"
+	brand "vocabtrainer/server/brand"
 	config "vocabtrainer/server/config"
 	corpus "vocabtrainer/server/corpus"
 	db "vocabtrainer/server/db"
+	instances "vocabtrainer/server/instances"
 	livereload "vocabtrainer/server/livereload"
 	errorpage "vocabtrainer/server/errorpage"
 	jobs "vocabtrainer/server/jobs"
@@ -35,7 +37,11 @@ import (
 // rather than reaching for package-level globals is what makes the handlers
 // testable and keeps the wiring visible in main.go.
 type Handlers struct {
-	Store *db.Store
+	// Instances is control.db and every instance's database. A handler
+	// never reaches for one itself: it reads the one its request is bound
+	// to, handlers.store( c ) (spec INST-7). Only the owner's Instances
+	// screen works on the registry.
+	Instances *instances.Manager
 	// Settings is the running configuration: read it through cfg(), once per
 	// request, since config.yaml can change while the server runs.
 	Settings *config.Holder
@@ -63,8 +69,9 @@ type Handlers struct {
 	Logs *logs.Logger
 	// Jobs is the background job registry (server/jobs), set by main.go.
 	Jobs *jobs.Registry
-	// LogStream is who has the Logs screen open with Live on, set by main.go.
-	LogStream *stream.Hub
+	// LogStreams is who has the Logs screen open with Live on, one hub per
+	// scope, set by main.go.
+	LogStreams *stream.Hubs
 	// ErrorPages is what a browser gets while the app is in maintenance mode,
 	// set by main.go. Nil is fine: everyone gets the JSON answer.
 	ErrorPages *errorpage.Pages
@@ -77,9 +84,9 @@ type Handlers struct {
 	readiness     readiness
 }
 
-func New( store *db.Store , settings *config.Holder , guard *security.Guard , lang *language.Language , static_server *static.Server , version string ) ( handlers *Handlers ) {
+func New( manager *instances.Manager , settings *config.Holder , guard *security.Guard , lang *language.Language , static_server *static.Server , version string ) ( handlers *Handlers ) {
 	handlers = &Handlers{
-		Store:    store,
+		Instances: manager,
 		Settings: settings,
 		Guard:    guard,
 		Language: lang,
@@ -144,6 +151,15 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	// The app's own invite links (invite.go). Like a login link, opening one
 	// only shows the join page; a place is taken by the POST it sends.
 	app.Get( "/join/*" , handlers.JoinPage )
+	app.Get( "/i/:scope" , handlers.ShowInstanceSignIn )
+	// The owner's Instances screen. The template keeps it in its one-page
+	// index.html; this app's index.html is the trainer, so the screen is a
+	// page of its own (owner.html, js/owner.js). The page is public markup:
+	// the data behind it is the control session's alone (owner_instances.go).
+	app.Get( "/owner/instances" , func( c fiber.Ctx ) ( err error ) {
+		err = handlers.Static.SendNamed( c , "owner.html" )
+		return
+	} )
 	// The readable API and MCP references, for an app with no app.repo to
 	// link to (api_docs_md.go).
 	app.Get( "/docs/*" , handlers.ShowDocsPage )
@@ -163,6 +179,11 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 		err = apidoc.Refuse( c , fiber.StatusNotFound , "not found" , "" )
 		return
 	} )
+
+	// The icon in every size, the web manifest and /js/brand.js, made from
+	// app.name, app.accent and app.initials (server/brand). Before the
+	// catch-all, so they win over any file of the same name.
+	brand.New( handlers.Settings , handlers.Static.FS() ).Register( app )
 
 	// Catch-all static serving. Must be registered last -- it matches every
 	// remaining path, so anything added after this line never runs.
@@ -251,5 +272,12 @@ func jsonObjects[ T any ]( rows []T ) ( objects []map[string]any , err error ) {
 	if err != nil { return }
 	err = json.Unmarshal( encoded , &objects )
 	if objects == nil { objects = []map[string]any{} }
+	return
+}
+
+// store is the one database this request may read: its own instance's, or
+// control.db on the owner's own screens (security.StoreFrom).
+func ( handlers *Handlers ) store( c fiber.Ctx ) ( store *db.Store ) {
+	store = security.StoreFrom( c )
 	return
 }

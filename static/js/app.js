@@ -13,6 +13,24 @@
 const App = {
   currentUser: null,
 
+  // admin and instance_admin both have an admin's powers (spec INST-25).
+  isAdminRole( role ) {
+    return role === "admin" || role === "instance_admin";
+  },
+
+  // The ladder, as the server keeps it (spec INST-26): nobody acts on the
+  // owner; only the owner on an instance admin; an instance admin or the
+  // owner on an admin; any admin on a user or a viewer. The server checks
+  // again; this only decides which buttons to offer.
+  mayManage( user ) {
+    const me = this.currentUser;
+    if ( user.owner ) return false;
+    if ( me.is_owner ) return true;
+    if ( user.role === "instance_admin" ) return false;
+    if ( user.role === "admin" ) return me.account_role === "instance_admin";
+    return true;
+  },
+
   // Shell.boot has already loaded the language file, confirmed the session
   // and revealed the page by the time this runs, so this file only has to
   // render the account screen. Nothing here re-checks whether the user is
@@ -30,6 +48,9 @@ const App = {
     Dom.get( "rename-form" ).addEventListener( "submit" , this.onRename.bind( this ) );
     Dom.get( "logout-button" ).addEventListener( "click" , this.onLogout.bind( this ) );
 
+    // The owner's seat in an instance has no login link of its own (spec
+    // INST-21); it comes and goes through the Instances screen instead.
+    Dom.show( Dom.get( "device-panel" ) , me.kind !== "owner" );
     Dom.get( "my-link-button" ).addEventListener( "click" , this.onMyLink.bind( this ) );
     Dom.get( "my-link-cancel-button" ).addEventListener( "click" , this.onCancelMyLink.bind( this ) );
     Dom.get( "my-link-copy-button" ).addEventListener( "click" , function () {
@@ -39,8 +60,10 @@ const App = {
     await Keys.init( me );
     // The ProjectPortal card: the owner's only, and portal.js checks that.
     await Portal.init( me );
+    // The owner's seat gets the way back to the Instances screen.
+    await Instances.init( me );
 
-    if ( me.role !== "admin" ) return;
+    if ( !this.isAdminRole( me.role ) || me.scope === "c" ) return;
 
     Dom.show( Dom.get( "admin-panel" ) , true );
     Dom.get( "create-user-form" ).addEventListener( "submit" , this.onCreateUser.bind( this ) );
@@ -255,7 +278,10 @@ const App = {
     users.forEach( function ( user ) {
       const statusKey = user.disabled ? "admin.status_disabled" : "admin.status_active";
 
-      const reissueButton = Dom.el( "button" , {
+      // Links follow the ladder (App.mayManage): nobody reissues the owner's,
+      // and the server refuses the rest anyway.
+      const mayLink = !user.owner && ( user.id === App.currentUser.id || App.mayManage( user ) );
+      const reissueButton = !mayLink ? null : Dom.el( "button" , {
         class: "secondary small",
         text: I18n.get( "admin.reissue_button" ),
         on: { click: async function () {
@@ -266,7 +292,7 @@ const App = {
         } },
       } );
 
-      const toggleButton = Dom.el( "button" , {
+      const toggleButton = !App.mayManage( user ) ? null : Dom.el( "button" , {
         class: "secondary small",
         text: I18n.get( user.disabled ? "admin.enable_button" : "admin.disable_button" ),
         on: { click: async function () {
@@ -284,7 +310,7 @@ const App = {
         Dom.el( "td" , { text: user.role } ),
         Dom.el( "td" , { text: I18n.get( statusKey ) + ( user.kind === "service" ? " · " + I18n.get( "admin.service_badge" ) : "" ) } ),
         Dom.el( "td" , { children: [
-          Dom.el( "div" , { class: "row-actions" , children: [ reissueButton , toggleButton ] } ),
+          Dom.el( "div" , { class: "row-actions" , children: [ reissueButton , toggleButton ].filter( Boolean ) } ),
         ] } ),
       ] } ) );
     } );

@@ -252,6 +252,8 @@ manage list-users`, `manage reissue-login -user-id 1`,
 `manage create-invite -uses 3 -label "group chat"`, `manage paths`.
 
 State lives in one directory (`~/.config/vocab-trainer/`, or `server.app_dir`
-in `config.yaml`): the bolt database, the activity log, and app storage. Back
-it up together with `config/secret.key` — `app.db` is encrypted at rest and
-unreadable without it.
+in `config.yaml`): `control.db` (the owner and the list of instances), and one
+`instances/<iid>/` directory per instance holding its own `app.db`, `storage/`
+and `logs/`. Back it up together with `config/secret.key` — every database is
+encrypted at rest and unreadable without it. The owner manages instances at
+`/owner/instances`.

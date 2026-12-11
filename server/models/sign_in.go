@@ -53,7 +53,7 @@ func startSignInTx( tx *db.Tx , user *User , rules SignInRules ) ( signed *SignI
 		err = ErrServiceAccount
 		return
 	}
-	session_id , credential , session := newSession( user.ID , rules.SessionTTL )
+	session_id , credential , session := newSession( tx.Store() , user.ID , rules.SessionTTL )
 	session.MintedByKey = rules.MintedByKey
 	session.IssuedBy = rules.IssuedBy
 	if err = tx.Put( db.BucketSessions , []byte( session_id ) , session ); err != nil { return }

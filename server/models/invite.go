@@ -158,7 +158,7 @@ func IssueInvite( store *db.Store , created_by uint64 , role string , label stri
 	if err = store.Put( db.BucketInvites , []byte( candidate_id ) , invite ); err != nil {
 		return
 	}
-	invite_id , credential = candidate_id , candidate_id+"."+secret
+	invite_id , credential = candidate_id , joinCredential( store , candidate_id , secret )
 	return
 }
 
@@ -181,7 +181,7 @@ func IssueInvite( store *db.Store , created_by uint64 , role string , label stri
 // is full rather than "invalid" leaks nothing they could not work out by
 // asking the person who posted it.
 func InspectInvite( store *db.Store , credential string ) ( invite *Invite , err error ) {
-	invite_id , secret , ok := splitCredential( credential )
+	invite_id , secret , ok := splitCredential( store , credential )
 	if ok == false {
 		err = ErrInviteInvalid
 		return
@@ -223,7 +223,7 @@ func ClaimInvite( store *db.Store , credential string , display_name string , ru
 	if _ , err = InspectInvite( store , credential ); err != nil {
 		return
 	}
-	invite_id , _ , _ := splitCredential( credential )
+	invite_id , _ , _ := splitCredential( store , credential )
 
 	// Phase two: the seat and the account in one transaction.
 	//

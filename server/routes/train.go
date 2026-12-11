@@ -162,7 +162,7 @@ func ( handlers *Handlers ) getDeck( c fiber.Ctx , in *deckRequest ) ( reply *de
 	now := time.Now().UTC()
 	today := localDate( in.Date , now )
 
-	settings , err := models.GetSettings( handlers.Store , user.ID )
+	settings , err := models.GetSettings( handlers.store( c ) , user.ID )
 	if err != nil { return }
 
 	// One pass over this user's cards answers both questions a deck needs:
@@ -170,17 +170,17 @@ func ( handlers *Handlers ) getDeck( c fiber.Ctx , in *deckRequest ) ( reply *de
 	// over one user's range rather than the whole bucket -- linear in their
 	// own history, which stays small enough to be cheaper than keeping a
 	// separate index in step.
-	cards , err := models.ListCards( handlers.Store , user.ID )
+	cards , err := models.ListCards( handlers.store( c ) , user.ID )
 	if err != nil { return }
 
 	// Two of the three practice modes build a deck the scheduler has no say
 	// in, so they are answered before any of the scheduling below runs.
 	switch settings.PracticeMode {
 	case models.PracticeUnknown:
-		reply , err = handlers.unknownDeck( user.ID , settings , cards , now )
+		reply , err = handlers.unknownDeck( handlers.store( c ) , user.ID , settings , cards , now )
 		return
 	case models.PracticeNew:
-		reply , err = handlers.newDeck( user.ID , settings , cards , now )
+		reply , err = handlers.newDeck( handlers.store( c ) , user.ID , settings , cards , now )
 		return
 	}
 
@@ -207,7 +207,7 @@ func ( handlers *Handlers ) getDeck( c fiber.Ctx , in *deckRequest ) ( reply *de
 
 	introduced := 0
 	if settings.DailyNewLimit > 0 {
-		stat , stat_err := models.GetDayStat( handlers.Store , user.ID , today )
+		stat , stat_err := models.GetDayStat( handlers.store( c ) , user.ID , today )
 		if stat_err != nil {
 			err = stat_err
 			return
@@ -235,7 +235,7 @@ func ( handlers *Handlers ) getDeck( c fiber.Ctx , in *deckRequest ) ( reply *de
 		}
 	}
 
-	counts , err := models.CountCards( handlers.Store , user.ID , now )
+	counts , err := models.CountCards( handlers.store( c ) , user.ID , now )
 	if err != nil { return }
 
 	reply = &deckReply{
@@ -256,7 +256,7 @@ func ( handlers *Handlers ) getDeck( c fiber.Ctx , in *deckRequest ) ( reply *de
 // they got wrong is "not due yet" would be answering a question they did not
 // ask. Nothing new is drawn either: the point of the mode is that the deck
 // has a bottom.
-func ( handlers *Handlers ) unknownDeck( user_id uint64 , settings *models.Settings , cards []*models.Card , now time.Time ) ( reply *deckReply , err error ) {
+func ( handlers *Handlers ) unknownDeck( store *db.Store , user_id uint64 , settings *models.Settings , cards []*models.Card , now time.Time ) ( reply *deckReply , err error ) {
 	pool := []*models.Card{}
 	for _ , card := range cards {
 		if card.Status == models.StatusUnknown { pool = append( pool , card ) }
@@ -273,7 +273,7 @@ func ( handlers *Handlers ) unknownDeck( user_id uint64 , settings *models.Setti
 		views = append( views , deckView( word , card , settings , now ) )
 	}
 
-	counts , err := models.CountCards( handlers.Store , user_id , now )
+	counts , err := models.CountCards( store , user_id , now )
 	if err != nil { return }
 
 	pool_size := len( pool )
@@ -300,7 +300,7 @@ func ( handlers *Handlers ) unknownDeck( user_id uint64 , settings *models.Setti
 // files the word in a list and what keeps it out of the next draw, so without
 // it the same twenty words would come back forever. What the record no longer
 // does is bring the word round again.
-func ( handlers *Handlers ) newDeck( user_id uint64 , settings *models.Settings , cards []*models.Card , now time.Time ) ( reply *deckReply , err error ) {
+func ( handlers *Handlers ) newDeck( store *db.Store , user_id uint64 , settings *models.Settings , cards []*models.Card , now time.Time ) ( reply *deckReply , err error ) {
 	seen := map[string]bool{}
 	for _ , card := range cards { seen[ card.Word ] = true }
 
@@ -313,7 +313,7 @@ func ( handlers *Handlers ) newDeck( user_id uint64 , settings *models.Settings 
 		views = append( views , deckView( word , nil , settings , now ) )
 	}
 
-	counts , err := models.CountCards( handlers.Store , user_id , now )
+	counts , err := models.CountCards( store , user_id , now )
 	if err != nil { return }
 
 	// new_remaining is zero because there is no allowance to have left: this
@@ -368,14 +368,14 @@ func ( handlers *Handlers ) postReview( c fiber.Ctx , in *reviewRequest ) ( repl
 	}
 
 	now := time.Now().UTC()
-	card , created , err := models.RecordReview( handlers.Store , user.ID , word.Word , word.Tier , in.Outcome , now )
+	card , created , err := models.RecordReview( handlers.store( c ) , user.ID , word.Word , word.Tier , in.Outcome , now )
 	if err != nil { return }
 
 	// A failed statistic must not fail the review -- the swipe is the thing
 	// the user cares about, and the counter is a nicety.
-	_ = models.RecordActivity( handlers.Store , user.ID , localDate( in.Date , now ) , in.Outcome , created )
+	_ = models.RecordActivity( handlers.store( c ) , user.ID , localDate( in.Date , now ) , in.Outcome , created )
 
-	counts , err := models.CountCards( handlers.Store , user.ID , now )
+	counts , err := models.CountCards( handlers.store( c ) , user.ID , now )
 	if err != nil { return }
 
 	reply = &reviewReply{ Card: viewFromWord( word , card ) , Counts: counts , WasNew: created }
@@ -401,7 +401,7 @@ func ( handlers *Handlers ) getCards( c fiber.Ctx , in *cardsRequest ) ( reply *
 	status := in.Status
 	if status == "" { status = models.StatusUnknown }
 
-	cards , err := models.ListCardsByStatus( handlers.Store , user.ID , status )
+	cards , err := models.ListCardsByStatus( handlers.store( c ) , user.ID , status )
 	if err != nil { return }
 
 	views := []cardView{}
@@ -443,7 +443,7 @@ func ( handlers *Handlers ) postCardStatus( c fiber.Ctx , in *cardStatusRequest 
 		err = refuse( fiber.StatusNotFound , "no such word" )
 		return
 	}
-	card , set_err := models.SetCardStatus( handlers.Store , user.ID , word.Word , in.Status , time.Now().UTC() )
+	card , set_err := models.SetCardStatus( handlers.store( c ) , user.ID , word.Word , in.Status , time.Now().UTC() )
 	if set_err != nil {
 		err = progressNotFound( set_err )
 		return
@@ -471,7 +471,7 @@ func ( handlers *Handlers ) postUnskip( c fiber.Ctx , in *wordRequest ) ( reply 
 		err = refuse( fiber.StatusNotFound , "no such word" )
 		return
 	}
-	card , removed , unskip_err := models.Unskip( handlers.Store , user.ID , word.Word , time.Now().UTC() )
+	card , removed , unskip_err := models.Unskip( handlers.store( c ) , user.ID , word.Word , time.Now().UTC() )
 	if unskip_err != nil {
 		err = progressNotFound( unskip_err )
 		return
@@ -492,7 +492,7 @@ func ( handlers *Handlers ) postUnskip( c fiber.Ctx , in *wordRequest ) ( reply 
 // )
 func ( handlers *Handlers ) postForget( c fiber.Ctx , in *wordRequest ) ( reply *okReply , err error ) {
 	user := security.UserFrom( c )
-	if err = models.ForgetCard( handlers.Store , user.ID , in.Word ); err != nil { return }
+	if err = models.ForgetCard( handlers.store( c ) , user.ID , in.Word ); err != nil { return }
 	reply = &okReply{ Ok: true }
 	return
 }
@@ -517,7 +517,7 @@ func ( handlers *Handlers ) getSearch( c fiber.Ctx , in *searchRequest ) ( reply
 
 	views := []cardView{}
 	for _ , word := range matches {
-		card , card_err := models.GetCard( handlers.Store , user.ID , word.Word )
+		card , card_err := models.GetCard( handlers.store( c ) , user.ID , word.Word )
 		if card_err != nil { card = nil }
 		views = append( views , viewFromWord( word , card ) )
 	}

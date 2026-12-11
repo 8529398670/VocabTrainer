@@ -95,7 +95,16 @@ type inviteInfoReply struct {
 // )
 func ( handlers *Handlers ) inviteInfo( c fiber.Ctx , in *inviteCredential ) ( reply *inviteInfoReply , err error ) {
 	credential := strings.Trim( strings.TrimSpace( in.Credential ) , "/" )
-	invite , inspect_err := models.InspectInvite( handlers.Store , credential )
+	// The link names its instance (spec INST-7, INST-14). One that names none
+	// that is live gets the same answer as a wrong secret, after the same
+	// bcrypt (INST-15).
+	var invite *models.Invite
+	inspect_err := models.ErrInviteInvalid
+	if store , bind_err := handlers.Guard.Bind( c , credential ); bind_err == nil {
+		invite , inspect_err = models.InspectInvite( store , credential )
+	} else {
+		models.DummyCompare()
+	}
 	if invite == nil {
 		// The secret did not check out, so there is nothing to describe and
 		// no seat count to leak. Every wrong guess gets this same answer.
@@ -161,7 +170,16 @@ func ( handlers *Handlers ) claimInvite( c fiber.Ctx , in *claimInviteRequest ) 
 	}
 
 	credential := strings.Trim( strings.TrimSpace( in.Credential ) , "/" )
-	user , signed , claim_err := models.ClaimInvite( handlers.Store , credential , in.DisplayName , handlers.signInRules() )
+	// Bound to the instance the link names before anything is read (spec
+	// INST-7); a link that names none that is live is an invalid link.
+	var user *models.User
+	var signed *models.SignIn
+	claim_err := models.ErrInviteInvalid
+	if store , bind_err := handlers.Guard.Bind( c , credential ); bind_err == nil {
+		user , signed , claim_err = models.ClaimInvite( store , credential , in.DisplayName , handlers.signInRules() )
+	} else {
+		models.DummyCompare()
+	}
 	if claim_err != nil {
 		reason := inviteReason( claim_err )
 		if reason == "invalid" && errors.Is( claim_err , models.ErrInviteInvalid ) == false {
@@ -176,7 +194,8 @@ func ( handlers *Handlers ) claimInvite( c fiber.Ctx , in *claimInviteRequest ) 
 		return
 	}
 
-	handlers.auditAs( c , handlers.logUser( user.ID , security.MethodSession ) , logs.KindAuth , logs.LevelInfo , "joined through an invite link" , fiber.Map{ "name": user.DisplayName , "role": user.Role } )
+	handlers.Guard.NoteLegacy( "link" , credential )
+	handlers.auditAs( c , handlers.logUser( c , user.ID , security.MethodSession ) , logs.KindAuth , logs.LevelInfo , "joined through an invite link" , fiber.Map{ "name": user.DisplayName , "role": user.Role } )
 	if _ , err = handlers.signIn( c , signed ); err != nil { return }
 	reply = &claimInviteReply{ Ok: true , DisplayName: user.DisplayName }
 	return
@@ -218,7 +237,7 @@ func ( handlers *Handlers ) createInvite( c fiber.Ctx , in *createInviteRequest 
 	}
 	admin := security.UserFrom( c )
 	ttl := handlers.cfg().InviteTTL
-	invite_id , credential , err := models.IssueInvite( handlers.Store , admin.ID , in.Role , in.Label , in.MaxUses , ttl )
+	invite_id , credential , err := models.IssueInvite( handlers.store( c ) , admin.ID , in.Role , in.Label , in.MaxUses , ttl )
 	if err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "invite link created" , fiber.Map{ "invite_id": invite_id , "role": in.Role , "max_uses": in.MaxUses } )
 	reply = &createInviteReply{
@@ -257,7 +276,7 @@ type invitesReply struct {
 //     tag="Admin", role=ADMIN,
 // )
 func ( handlers *Handlers ) listInvites( c fiber.Ctx , in *apidoc.None ) ( reply *invitesReply , err error ) {
-	records , err := models.ListInvites( handlers.Store )
+	records , err := models.ListInvites( handlers.store( c ) )
 	if err != nil { return }
 	reply = &invitesReply{ Invites: []inviteRow{} }
 	for _ , record := range records {
@@ -292,11 +311,11 @@ type inviteIDPath struct {
 //     description="Nobody else can join through it. People who already joined keep their accounts.",
 // )
 func ( handlers *Handlers ) revokeInvite( c fiber.Ctx , in *inviteIDPath ) ( reply *okReply , err error ) {
-	if _ , get_err := models.GetInvite( handlers.Store , in.InviteID ); get_err != nil {
+	if _ , get_err := models.GetInvite( handlers.store( c ) , in.InviteID ); get_err != nil {
 		err = refuse( fiber.StatusNotFound , "no such invite" )
 		return
 	}
-	if err = models.RevokeInvite( handlers.Store , in.InviteID ); err != nil { return }
+	if err = models.RevokeInvite( handlers.store( c ) , in.InviteID ); err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "invite link revoked" , fiber.Map{ "invite_id": in.InviteID } )
 	reply = &okReply{ Ok: true }
 	return

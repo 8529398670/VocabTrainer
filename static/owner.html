@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title data-i18n="nav.instances">&nbsp;</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <script src="/js/brand.js"></script>
+  <!-- The owner's Instances screen is the template's, so it uses the
+       template's Bootstrap look rather than the trainer's own stylesheet. -->
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css" />
+</head>
+<!--
+  The owner's control session (spec 14-instances.md): every instance, and
+  nothing else. Served at /owner/instances (routes.go). Shell.boot sends a
+  control session here from every other page, since the trainer's screens
+  read one instance's data and control holds none. See js/owner.js.
+-->
+<body class="bg-body-tertiary">
+  <nav class="navbar border-bottom bg-body">
+    <div class="container gap-2">
+      <span class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2">
+        <img src="/icon.svg" alt="" width="28" height="28" />
+        <span data-i18n="app.title"></span>
+      </span>
+      <span class="navbar-text small" data-i18n="nav.owner_heading"></span>
+      <span id="who-am-i" class="navbar-text small ms-auto"></span>
+      <button type="button" id="logout-button" class="btn btn-sm btn-outline-secondary" data-i18n="account.logout_button" hidden></button>
+    </div>
+  </nav>
+
+  <main hidden id="main" class="container py-4">
+    <section id="signed-out" class="card" hidden>
+      <div class="card-body">
+        <h2 class="h5" data-i18n="signed_out.heading"></h2>
+        <p class="mb-0" data-i18n="signed_out.body"></p>
+      </div>
+    </section>
+
+    <div id="error-banner" class="alert alert-danger" role="alert" hidden></div>
+
+    <section id="instances-panel" hidden>
+      <h1 class="h3" data-i18n="instances.heading"></h1>
+      <p class="text-body-secondary" data-i18n="instances.description"></p>
+
+      <section class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5 card-title" data-i18n="instances.create_heading"></h2>
+          <form id="create-instance-form" class="row g-3 align-items-end" autocomplete="off">
+            <div class="col-md">
+              <label for="new-instance-name" class="form-label" data-i18n="instances.name_label"></label>
+              <input id="new-instance-name" class="form-control" name="name" maxlength="80" required />
+            </div>
+            <div class="col-md">
+              <label for="new-instance-admin" class="form-label" data-i18n="instances.admin_name_label"></label>
+              <input id="new-instance-admin" class="form-control" name="admin_name" maxlength="80"
+                     data-i18n-attr="placeholder:instances.admin_name_placeholder" />
+            </div>
+            <div class="col-md-auto">
+              <button type="submit" class="btn btn-primary" data-i18n="instances.create_button"></button>
+            </div>
+          </form>
+          <div id="instance-link-box" class="alert alert-info mt-3 mb-0" hidden>
+            <p id="instance-link-notice" class="mb-2"></p>
+            <div class="input-group">
+              <code id="instance-link-value" class="form-control text-break"></code>
+              <button type="button" id="instance-link-copy" class="btn btn-outline-secondary" data-i18n="ui.copy"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card mb-3">
+        <div class="card-body">
+          <p id="instances-disk" class="small text-body-secondary" hidden></p>
+          <div class="table-responsive">
+            <table id="instances-table" class="table table-hover align-middle mb-0" data-empty="instances.empty">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="instances.table_name"></th>
+                  <th scope="col" data-i18n="instances.table_status"></th>
+                  <th scope="col" data-i18n="instances.table_accounts"></th>
+                  <th scope="col" data-i18n="instances.table_storage"></th>
+                  <th scope="col" data-i18n="instances.table_created"></th>
+                  <th scope="col" data-i18n="instances.table_actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="legacy-box" class="card" hidden>
+        <div class="card-body">
+          <h2 class="h5 card-title" data-i18n="instances.legacy_heading"></h2>
+          <p data-i18n="instances.legacy_text"></p>
+          <p id="legacy-used" class="text-body-secondary"></p>
+          <button type="button" id="legacy-end-button" class="btn btn-outline-danger" data-i18n="instances.legacy_end_button"></button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- "Saved.", "Copied.": see Dom.toast. -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="toast" class="toast border-0" role="status" aria-live="polite" aria-atomic="true">
+      <div id="toast-body" class="toast-body d-flex align-items-center gap-2">
+        <span id="toast-text" class="me-auto"></span>
+        <button id="toast-action" type="button" class="btn btn-sm btn-light" hidden></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Asks before anything that cannot be taken back: see Dom.confirm. -->
+  <div id="confirm-modal" class="modal fade" tabindex="-1" aria-labelledby="confirm-text" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div id="confirm-text" class="modal-body"></div>
+        <div class="modal-footer">
+          <button id="confirm-cancel" type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="ui.cancel"></button>
+          <button id="confirm-ok" type="button" class="btn btn-danger" data-i18n="ui.confirm"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A small form in a dialog: see Dom.form, which fills it in. -->
+  <div id="form-modal" class="modal fade" tabindex="-1" aria-labelledby="form-modal-title" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="form-modal-form" autocomplete="off">
+          <div class="modal-header">
+            <h2 id="form-modal-title" class="modal-title fs-5"></h2>
+          </div>
+          <div class="modal-body">
+            <div id="form-modal-fields" class="vstack gap-3"></div>
+            <div id="form-modal-problem" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="ui.cancel"></button>
+            <button id="form-modal-save" type="submit" class="btn btn-primary"></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/bootstrap.bundle.min.js"></script>
+  <script src="/js/dom.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/instances.js"></script>
+  <script src="/js/owner.js"></script>
+</body>
+</html>

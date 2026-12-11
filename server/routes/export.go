@@ -123,7 +123,7 @@ func ( handlers *Handlers ) getWordsExport( c fiber.Ctx , in *localDay ) ( err e
 	user := security.UserFrom( c )
 	now := time.Now().UTC()
 
-	cards , err := models.ListCards( handlers.Store , user.ID )
+	cards , err := models.ListCards( handlers.store( c ) , user.ID )
 	if err != nil { return }
 
 	// One pass, three buckets. ListCardsByStatus would re-scan the user's

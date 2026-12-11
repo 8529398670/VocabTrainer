@@ -92,6 +92,14 @@ const Shell = {
       return;
     }
 
+    // The owner's control session holds no instance's data, so none of the
+    // trainer's screens can work in it: its one screen is Instances
+    // (owner.html, spec 14-instances.md).
+    if ( identity && identity.authenticated && identity.scope === "c" ) {
+      window.location.replace( "/owner/instances" );
+      return;
+    }
+
     const signedIn = !!( identity && identity.authenticated );
     if ( signedIn ) {
       this.user = identity;

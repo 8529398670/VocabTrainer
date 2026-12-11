@@ -19,11 +19,17 @@ func TestMeSaysTheContract( t *testing.T ) {
 	fixture := newAuthFixture( t )
 	owner := fixture.signIn( t , fixture.owner.ID )
 	status , me := owner.do( t , http.MethodGet , "/api/me" , nil )
-	if status != fiber.StatusOK || me[ "contract" ] != float64( 3 ) { t.Fatalf( "%d %v" , status , me ) }
+	if status != fiber.StatusOK || me[ "contract" ] != float64( 4 ) { t.Fatalf( "%d %v" , status , me ) }
+	// Contract v4: where the credential belongs, and the instance's name for
+	// the owner alone.
+	instance , _ := me[ "instance" ].( map[ string ]any )
+	if me[ "scope" ] != fixture.store.Scope() || instance[ "id" ] != fixture.store.Scope() || instance[ "name" ] == nil { t.Fatalf( "%v" , me ) }
+	_ , alice := fixture.signIn( t , fixture.alice.ID ).do( t , http.MethodGet , "/api/me" , nil )
+	if named , _ := alice[ "instance" ].( map[ string ]any ); named[ "name" ] != nil { t.Fatalf( "a user sees the owner's name for the instance: %v" , alice ) }
 	listed := map[ string ]bool{}
 	for _ , name := range me[ "capabilities" ].( []any ) { listed[ name.( string ) ] = true }
-	wanted := []string{ "viewer_role" , "account_expiry" }
-	wanted = append( wanted , "key_minting" , "key_sign_in" )
+	wanted := []string{ "viewer_role" , "account_expiry" , "instances" }
+	wanted = append( wanted , "key_minting" , "key_sign_in" , "instance_admin_sign_in" )
 	for _ , name := range wanted {
 		if listed[ name ] == false { t.Fatalf( "%s missing from %v" , name , me[ "capabilities" ] ) }
 	}
@@ -36,7 +42,7 @@ func TestMeSaysWhatThisCallerMayDo( t *testing.T ) {
 	fixture := newAuthFixture( t )
 	owner := fixture.signIn( t , fixture.owner.ID )
 	status , me := owner.do( t , http.MethodGet , "/api/me" , nil )
-	if status != fiber.StatusOK || me[ "owner" ] != true || me[ "kind" ] != "person" { t.Fatalf( "%d %v" , status , me ) }
+	if status != fiber.StatusOK || me[ "owner" ] != true || me[ "kind" ] != models.KindOwner { t.Fatalf( "%d %v" , status , me ) }
 	if _ , has := me[ "key" ]; has { t.Fatalf( "a session has no key: %v" , me ) }
 	alice := fixture.signIn( t , fixture.alice.ID )
 	if _ , me = alice.do( t , http.MethodGet , "/api/me" , nil ); me[ "owner" ] != false || me[ "kind" ] != "person" { t.Fatalf( "%v" , me ) }
@@ -44,7 +50,7 @@ func TestMeSaysWhatThisCallerMayDo( t *testing.T ) {
 	credential , key , err := models.IssueAPIKey( fixture.store , fixture.owner.ID , "portal" , models.RoleAdmin , 12 * 24 * time.Hour )
 	if err != nil { t.Fatal( err ) }
 	status , me = fixture.withKey( t , credential , http.MethodGet , "/api/me" , nil )
-	if status != fiber.StatusOK || me[ "owner" ] != true || me[ "kind" ] != "person" { t.Fatalf( "%d %v" , status , me ) }
+	if status != fiber.StatusOK || me[ "owner" ] != true || me[ "kind" ] != models.KindOwner { t.Fatalf( "%d %v" , status , me ) }
 	grants , _ := me[ "key" ].( map[ string ]any )
 	if grants == nil || grants[ "id" ] != key.ID || grants[ "name" ] != "portal" || grants[ "role" ] != "admin" ||
 		grants[ "may_mint_keys" ] != false || grants[ "may_sign_in" ] != false || grants[ "expires_at" ] != key.ExpiresAt.UTC().Format( time.RFC3339Nano ) {
@@ -93,6 +99,8 @@ func TestAViewerReadsButChangesNothing( t *testing.T ) {
 	if status != fiber.StatusOK { t.Fatalf( "cancel: %d %v" , status , reply ) }
 	status , reply = send( t , alice , "/api/account/sessions/revoke-others" , fiber.Map{} )
 	if status != fiber.StatusOK { t.Fatalf( "revoke others: %d %v" , status , reply ) }
+	status , reply = send( t , alice , "/api/bulk/account/sessions/revoke" , fiber.Map{ "items": []fiber.Map{ { "session_id": "none" } } } )
+	if status == fiber.StatusForbidden { t.Fatalf( "bulk revoke of its own sessions: %d %v" , status , reply ) }
 	status , reply = send( t , alice , "/api/logout" , fiber.Map{} )
 	if status != fiber.StatusOK { t.Fatalf( "logout: %d %v" , status , reply ) }
 

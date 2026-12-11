@@ -72,7 +72,7 @@ type listInviteLinksReply struct {
 //         "creation. next is the offset of the following page, or null on the last one.",
 // )
 func ( handlers *Handlers ) listInviteLinks( c fiber.Ctx , in *listInviteLinksRequest ) ( reply *listInviteLinksReply , err error ) {
-	records , err := models.ListInvites( handlers.Store )
+	records , err := models.ListInvites( handlers.store( c ) )
 	if err != nil { return }
 	sort.SliceStable( records , func( a int , b int ) bool {
 		return records[ a ].Invite.CreatedAt.After( records[ b ].Invite.CreatedAt )
@@ -120,9 +120,9 @@ func ( handlers *Handlers ) createInviteLink( c fiber.Ctx , in *inviteLinkReques
 	ttl := handlers.cfg().InviteTTL
 	if in.Days > 0 { ttl = time.Duration( in.Days ) * 24 * time.Hour }
 	admin := security.UserFrom( c )
-	invite_id , credential , err := models.IssueInvite( handlers.Store , admin.ID , role , in.Label , in.MaxUses , ttl )
+	invite_id , credential , err := models.IssueInvite( handlers.store( c ) , admin.ID , role , in.Label , in.MaxUses , ttl )
 	if err != nil { return }
-	invite , err := models.GetInvite( handlers.Store , invite_id )
+	invite , err := models.GetInvite( handlers.store( c ) , invite_id )
 	if err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "invite link created" , fiber.Map{ "invite_id": invite_id , "role": role , "max_uses": in.MaxUses } )
 	reply = &createdInviteLinkReply{
@@ -143,11 +143,11 @@ type linkIDPath struct {
 //     description="Stop an invite link from letting anyone else join. Accounts it already made keep working.",
 // )
 func ( handlers *Handlers ) revokeInviteLink( c fiber.Ctx , in *linkIDPath ) ( reply *okReply , err error ) {
-	if _ , get_err := models.GetInvite( handlers.Store , in.LinkID ); get_err != nil {
+	if _ , get_err := models.GetInvite( handlers.store( c ) , in.LinkID ); get_err != nil {
 		err = refuse( fiber.StatusNotFound , "no such invite link" )
 		return
 	}
-	if err = models.RevokeInvite( handlers.Store , in.LinkID ); err != nil { return }
+	if err = models.RevokeInvite( handlers.store( c ) , in.LinkID ); err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "invite link revoked" , fiber.Map{ "invite_id": in.LinkID } )
 	reply = &okReply{ Ok: true }
 	return

@@ -186,6 +186,7 @@ func TestTheContractCheckPassesThePortalsKey( t *testing.T ) {
 		t.Fatalf( "the portal's key:\n%s" , output )
 	}
 	if strings.Contains( output , "s devices listed" ) == false { t.Fatalf( "the portal's key reads no devices:\n%s" , output ) }
+	if strings.Contains( output , "PASS  instance admins:" ) == false { t.Fatalf( "instance_admin_sign_in not reported:\n%s" , output ) }
 	t.Log( output )
 	user_key , _ , err := models.IssueAPIKey( fixture.store , fixture.alice.ID , "script" , models.RoleUser , time.Hour )
 	if err != nil { t.Fatal( err ) }
