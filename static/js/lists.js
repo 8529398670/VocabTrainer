@@ -142,7 +142,9 @@ const Lists = {
   // Which actions a row offers depends on the list it is in: offering "know
   // it" on a word already in the known list would do nothing visible.
   buildActions( card ) {
-    const actions = Dom.el( "div" , { class: "word-row-actions" } );
+    // Moving a word changes progress: data-write keeps every button out of a
+    // view-only screen (a viewer, or a view link).
+    const actions = Dom.el( "div" , { class: "word-row-actions" , attrs: { "data-write": "" } } );
     const self = this;
 
     const add = function ( labelKey , handler , className ) {
@@ -151,7 +153,7 @@ const Lists = {
       actions.appendChild( Dom.el( "button" , {
         class: className || "secondary",
         text: label,
-        attrs: { type: "button" },
+        attrs: { type: "button" , "data-write": "" },
         on: { click: function ( event ) { self.run( event.currentTarget , handler ); } },
       } ) );
     };

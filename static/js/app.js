@@ -57,13 +57,20 @@ const App = {
       App.copyFrom( "my-link-value" , "my-link-copied" );
     } );
 
+    // Someone looking through a view link sees none of how this account signs
+    // in: its cards carry data-sign-in and are hidden, and the server refuses
+    // the keys it would list (security.viewLinkHidden).
+    const viewing = Boolean( me.viewing );
+
     // Two-factor sign-in: the card, or the seat's note (two_factor.js).
     TwoFactor.init( me );
-    await Keys.init( me );
+    if ( !viewing ) await Keys.init( me );
     // The ProjectPortal card: the owner's only, and portal.js checks that.
     // In the control session, Connect needs two-factor on when
     // instances.owner_two_factor_required is set (routes/portal.go).
-    await Portal.init( me );
+    if ( !viewing ) await Portal.init( me );
+    // Links that show this account read-only, without a sign-in.
+    await ViewLinks.init( me );
     // The owner's seat gets the way back to the Instances screen. The
     // control session's Instances screen is owner.html, not this page.
     if ( me.scope !== "c" ) await Instances.init( me );
@@ -71,6 +78,7 @@ const App = {
     if ( !this.isAdminRole( me.role ) || me.scope === "c" ) return;
 
     Dom.show( Dom.get( "admin-panel" ) , true );
+    Mirrors.init();
     Dom.get( "create-user-form" ).addEventListener( "submit" , this.onCreateUser.bind( this ) );
     Dom.get( "copy-link-button" ).addEventListener( "click" , this.onCopyLink.bind( this ) );
 
@@ -313,6 +321,24 @@ const App = {
         } },
       } );
 
+      // View links and mirrors for this account, as cards under the table.
+      // Only a person's account has either: an owner seat and a service
+      // account have no view links, and mirrors leave out the owner too.
+      const person = user.kind === "person";
+      const seesLinks = person && ( user.id === App.currentUser.id || App.mayManage( user ) );
+      const viewLinksButton = !seesLinks ? null : Dom.el( "button" , {
+        class: "secondary small",
+        text: I18n.get( "admin.view_links_button" ),
+        attrs: { type: "button" },
+        on: { click: function () { ViewLinks.showFor( user ); } },
+      } );
+      const mirrorsButton = !( person && !user.owner && App.mayManage( user ) ) ? null : Dom.el( "button" , {
+        class: "secondary small",
+        text: I18n.get( "admin.mirrors_button" ),
+        attrs: { type: "button" },
+        on: { click: function () { Mirrors.showFor( user ); } },
+      } );
+
       const toggleButton = !App.mayManage( user ) ? null : Dom.el( "button" , {
         class: "secondary small",
         text: I18n.get( user.disabled ? "admin.enable_button" : "admin.disable_button" ),
@@ -333,7 +359,7 @@ const App = {
           + ( user.kind === "service" ? " · " + I18n.get( "admin.service_badge" ) : "" )
           + ( user.two_factor ? " · " + I18n.get( "admin.two_factor_badge" ) : "" ) } ),
         Dom.el( "td" , { children: [
-          Dom.el( "div" , { class: "row-actions" , children: [ reissueButton , resetButton , toggleButton ].filter( Boolean ) } ),
+          Dom.el( "div" , { class: "row-actions" , children: [ reissueButton , viewLinksButton , mirrorsButton , resetButton , toggleButton ].filter( Boolean ) } ),
         ] } ),
       ] } ) );
     } );

@@ -46,6 +46,15 @@
       <button type="button" id="login-confirm-button" data-i18n="login.button"></button>
     </section>
 
+    <!-- What a view link opens. Nothing is spent until the button is pressed
+         -- see Shell.showViewConfirm. -->
+    <section id="view-confirm" class="card" hidden>
+      <h2 data-i18n="view_confirm.heading"></h2>
+      <p data-i18n="view_confirm.body"></p>
+      <p id="view-switch-warning" class="notice notice-warn" hidden></p>
+      <button type="button" id="view-confirm-button" data-i18n="view_confirm.button"></button>
+    </section>
+
     <!-- Asked for after a login link on an account with two-factor on: the
          link is spent, and the code finishes the sign-in. See js/two_factor.js. -->
     <section id="two-factor-step" class="card" hidden>
@@ -62,7 +71,18 @@
       <p id="two-factor-step-error" class="notice notice-error" role="alert" hidden></p>
     </section>
     <section id="signed-in" hidden>
-      <div class="trainer">
+      <!-- Practising writes progress, so a view of someone's account shows
+           this instead (Trainer.init). -->
+      <div id="viewing-train" class="empty-state" hidden>
+        <h2 data-i18n="train.viewing_heading"></h2>
+        <p data-i18n="train.viewing_body"></p>
+        <div class="empty-actions">
+          <a href="/lists.html" data-i18n="train.viewing_lists_link"></a>
+          <a href="/stats.html" data-i18n="train.viewing_stats_link"></a>
+        </div>
+      </div>
+
+      <div class="trainer" data-write>
         <div class="deck-meta" id="deck-meta">
           <span id="deck-remaining"></span>
           <!-- Only shown while the deck is filtered to the not-known list, so

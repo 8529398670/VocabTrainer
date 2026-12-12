@@ -30,6 +30,7 @@ var updateAPIDocs = flag.Bool( "update" , false , "rewrite config/api.json, conf
 var notDocumented = map[string]bool{
 	"GET /login/*": true,
 	"GET /join/*":  true,
+	"GET /view/*":  true,
 	"GET /i/:scope": true,
 	// The owner's Instances screen, a page of its own in this app (routes.go).
 	"GET /owner/instances": true,

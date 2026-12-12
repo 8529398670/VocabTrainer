@@ -68,6 +68,12 @@ const Trainer = {
   ],
 
   async init() {
+    // A view of someone's account looks, it does not practise: the server
+    // refuses the deck, and the cards would have nothing to answer with.
+    if ( Shell.viewOnly ) {
+      Dom.show( Dom.get( "viewing-train" ) , true );
+      return;
+    }
     this.settings = await Shell.loadSettings();
     this.applyDirections();
     this.bindButtons();

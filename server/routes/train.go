@@ -15,6 +15,7 @@ import (
 
 	fiber "github.com/gofiber/fiber/v3"
 
+	apidoc "vocabtrainer/server/apidoc"
 	corpus "vocabtrainer/server/corpus"
 	db "vocabtrainer/server/db"
 	models "vocabtrainer/server/models"
@@ -158,6 +159,12 @@ func ( deckReply ) APIName() ( name string ) { name = "Deck"; return }
 //         "account's settings says.",
 // )
 func ( handlers *Handlers ) getDeck( c fiber.Ctx , in *deckRequest ) ( reply *deckReply , err error ) {
+	// A view link shows an account, it does not practise it: a deck is a run
+	// of cards to answer, and nothing can be answered from a view.
+	if actor := security.ActorFrom( c ); actor != nil && actor.Viewing() {
+		err = refuse( fiber.StatusForbidden , "a view link shows the account read-only: there is nothing to practise" ).coded( apidoc.CodeViewOnly )
+		return
+	}
 	user := security.UserFrom( c )
 	now := time.Now().UTC()
 	today := localDate( in.Date , now )

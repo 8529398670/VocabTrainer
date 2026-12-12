@@ -52,7 +52,7 @@
     <section id="signed-in" hidden>
       <div class="card">
         <h2 data-i18n="account.heading"></h2>
-        <form id="rename-form" autocomplete="off">
+        <form id="rename-form" autocomplete="off" data-write>
           <div class="field">
             <label for="display-name" data-i18n="account.display_name_label"></label>
             <input id="display-name" name="display_name" maxlength="80" required
@@ -68,7 +68,7 @@
 
       <!-- A one-time login link for your own account, to sign in on another
            device without asking an admin. Anyone signed in may make one. -->
-      <div class="card" id="device-panel">
+      <div class="card" id="device-panel" data-sign-in>
         <h2 data-i18n="account.device_heading"></h2>
         <p class="muted" data-i18n="account.device_description"></p>
         <div class="row-actions">
@@ -86,7 +86,7 @@
 
       <!-- Two-factor sign-in (js/two_factor.js): only while auth.two_factor is
            on, for someone signed in by session who is not the owner's seat. -->
-      <div class="card" id="two-factor-panel" hidden>
+      <div class="card" id="two-factor-panel" data-sign-in hidden>
         <h2 data-i18n="two_factor.heading"></h2>
         <p class="muted" data-i18n="two_factor.description"></p>
         <p><span id="two-factor-status" class="badge"></span></p>
@@ -137,14 +137,14 @@
 
       <!-- The owner inside an instance has no two-factor of its own: this
            points to where it is. -->
-      <div class="card" id="two-factor-seat-panel" hidden>
+      <div class="card" id="two-factor-seat-panel" data-sign-in hidden>
         <h2 data-i18n="two_factor.heading"></h2>
         <p class="muted" data-i18n="two_factor.seat_note"></p>
       </div>
 
       <!-- API keys, for scripts and other services. Built by keys.js, and
            hidden while auth.api_keys is off. -->
-      <div class="card" id="keys-panel" hidden>
+      <div class="card" id="keys-panel" data-sign-in hidden>
         <h2 data-i18n="api_keys.heading"></h2>
         <p class="muted" data-i18n="api_keys.description"></p>
         <p class="muted"><span data-i18n="api_keys.spec_text"></span>
@@ -197,8 +197,15 @@
         </div>
       </div>
 
+      <!-- Read-only links to this account, no sign-in needed (js/view_links.js).
+           Hidden for someone who is only viewing: data-sign-in. -->
+      <div class="card" id="view-links-card" data-sign-in hidden>
+        <h2 data-i18n="view_links.heading"></h2>
+        <div id="view-links-body"></div>
+      </div>
+
       <!-- ProjectPortal's own account (portal.js): the owner's only. -->
-      <div class="card" id="portal-card" hidden>
+      <div class="card" id="portal-card" data-sign-in hidden>
         <h2 data-i18n="portal.heading"></h2>
         <p class="muted" data-i18n="portal.description"></p>
 
@@ -233,7 +240,7 @@
         <button type="button" id="portal-disconnect-button" class="secondary" data-i18n="portal.disconnect_button" hidden></button>
       </div>
 
-      <div class="card" id="admin-panel" hidden>
+      <div class="card" id="admin-panel" data-write hidden>
         <h2 data-i18n="admin.heading"></h2>
         <p class="muted" data-i18n="admin.description"></p>
 
@@ -275,12 +282,27 @@
         </div>
       </div>
 
+      <!-- An admin's view of one person's view links and mirrors, from a row's
+           buttons in the table above (js/view_links.js, js/mirrors.js). -->
+      <div class="card" id="user-view-links" data-write hidden>
+        <h2 id="user-view-links-heading"></h2>
+        <div id="user-view-links-body"></div>
+        <button type="button" id="user-view-links-close" class="secondary" data-i18n="ui.close"></button>
+      </div>
+
+      <div class="card" id="user-mirrors" data-write hidden>
+        <h2 id="user-mirrors-heading"></h2>
+        <p id="mirror-note" class="notice notice-ok" role="status" hidden></p>
+        <div id="user-mirrors-body"></div>
+        <button type="button" id="user-mirrors-close" class="secondary" data-i18n="ui.close"></button>
+      </div>
+
       <!--
         Invite links. Separate card from the one above because the two are
         different acts: that one names a person and lets exactly them in,
         this one hands out a fixed number of places to whoever takes them.
       -->
-      <div class="card" id="invite-panel" hidden>
+      <div class="card" id="invite-panel" data-write hidden>
         <h2 data-i18n="invites.heading"></h2>
         <p class="muted" data-i18n="invites.description"></p>
 
@@ -340,6 +362,8 @@
   <script src="/js/i18n.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/shell.js"></script>
+  <script src="/js/view_links.js"></script>
+  <script src="/js/mirrors.js"></script>
   <script src="/js/keys.js"></script>
   <script src="/js/portal.js"></script>
   <script src="/js/instances.js"></script>

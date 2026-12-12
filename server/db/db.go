@@ -43,6 +43,12 @@ const (
 	BucketWebhookDeliveries = "webhook_deliveries"
 	// BucketFiles describes uploads; the bytes are on disk. See models/file.go.
 	BucketFiles       = "files"
+	// BucketViewLinks holds read-only links to one account. See models/view_link.go.
+	BucketViewLinks   = "view_links"
+	// BucketMirrors and BucketMirrorLinks keep copies of one account's data
+	// in another. See models/mirror.go.
+	BucketMirrors     = "mirrors"
+	BucketMirrorLinks = "mirror_links"
 	// BucketInstances is the instance registry. Only control.db writes it;
 	// it exists, empty, in every database so all of them have one shape.
 	// See server/instances.
@@ -75,7 +81,8 @@ const (
 
 var bucketNames = []string{
 	BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges ,
-	BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketInstances , BucketMeta , BucketSchema ,
+	BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketViewLinks , BucketMirrors , BucketMirrorLinks ,
+	BucketInstances , BucketMeta , BucketSchema ,
 	BucketInvites , BucketProgress , BucketSettings , BucketDailyStats ,
 }
 

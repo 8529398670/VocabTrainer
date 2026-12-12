@@ -60,6 +60,11 @@ const Settings = {
     this.fill();
     this.showExport();
     this.bind();
+    // Looking at an account (a viewer, or a view link) shows its settings
+    // without letting them change; the save button is data-write.
+    if ( Shell.viewOnly ) {
+      Dom.all( "#settings-form input, #settings-form select" ).forEach( function ( field ) { field.disabled = true; } );
+    }
   },
 
   // The voice picker, or nothing at all.

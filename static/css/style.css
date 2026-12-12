@@ -1219,10 +1219,28 @@ button.grade-easy  { background: var(--accent-bg); color: var(--accent);    bord
   .deck-help { display: none; }
 }
 
-/* A viewer reads and changes nothing (role viewer): app.js marks <html>
+/* A viewer reads and changes nothing (role viewer): shell.js marks <html>
    data-view-only, and every control that writes carries data-write. The
    server refuses those calls anyway (403 view_only); this only keeps them out
    of sight. Bootstrap has no class for "hidden under a parent's state". */
 [data-view-only] [data-write] {
   display: none !important;
+}
+
+/* Opened through a view link: shell.js marks <html> data-viewing. The cards
+   about how this account signs in carry data-sign-in and go, since the server
+   refuses every one of them with 403 while the browser is only viewing. */
+[data-viewing] [data-sign-in] {
+  display: none !important;
+}
+
+/* One mirror on an admin's Users screen (js/mirrors.js): what it does on the
+   left, its buttons on the right. */
+.mirror-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
 }

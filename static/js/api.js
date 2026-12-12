@@ -156,6 +156,10 @@ const Api = {
   redeemLogin( credential ) {
     return this.request( "/api/login" , { method: "POST" , body: { credential: credential } } );
   },
+  // The one POST with no CSRF token, like login: opening a view link spends it.
+  openView( credential ) {
+    return this.request( "/api/view" , { method: "POST" , body: { credential: credential } } );
+  },
   // The template's name for redeemLogin, which instances.js calls.
   login( credential )          { return this.redeemLogin( credential ); },
   // Either sign-in above may answer { two_factor: true, challenge } instead
@@ -186,6 +190,28 @@ const Api = {
     return this.post( "/api/admin/invites" , { label: label , role: role , max_uses: maxUses } );
   },
   revokeInvite( inviteId )     { return this.post( "/api/admin/invites/" + inviteId + "/revoke" ); },
+
+  // --- view links and mirrors ------------------------------------------
+
+  // View links: this account shown read-only to whoever holds the link.
+  // options is ViewLinks.body: label, uses and expiry, with defaults left out.
+  viewLinks()                  { return this.request( "/api/account/view-links" ); },
+  createViewLink( options )    { return this.post( "/api/account/view-links" , options ); },
+  revokeViewLink( linkId )     { return this.post( "/api/account/view-links/" + encodeURIComponent( linkId ) + "/revoke" ); },
+  userViewLinks( userId )      { return this.request( "/api/admin/users/" + userId + "/view-links" ); },
+  createUserViewLink( userId , options ) { return this.post( "/api/admin/users/" + userId + "/view-links" , options ); },
+  revokeUserViewLink( userId , linkId ) {
+    return this.post( "/api/admin/users/" + userId + "/view-links/" + encodeURIComponent( linkId ) + "/revoke" );
+  },
+  // Mirrors (admin only): one account's data kept copied into another's.
+  mirrors( userId )            { return this.request( "/api/admin/mirrors?user_id=" + encodeURIComponent( userId ) ); },
+  createMirror( fromUserId , toUserId , twoWay , onNameClash ) {
+    return this.post( "/api/admin/mirrors" , { from_user_id: fromUserId , to_user_id: toUserId , two_way: twoWay , on_name_clash: onNameClash } );
+  },
+  syncMirror( mirrorId )       { return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/sync" ); },
+  deleteMirror( mirrorId , removeCopies ) {
+    return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/delete" , { remove_copies: removeCopies } );
+  },
 
   // --- training ---------------------------------------------------------
 

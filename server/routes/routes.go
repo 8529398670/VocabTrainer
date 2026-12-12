@@ -17,6 +17,7 @@ import (
 
 	apidoc "vocabtrainer/server/apidoc"
 	brand "vocabtrainer/server/brand"
+	changes "vocabtrainer/server/changes"
 	config "vocabtrainer/server/config"
 	corpus "vocabtrainer/server/corpus"
 	db "vocabtrainer/server/db"
@@ -64,6 +65,9 @@ type Handlers struct {
 	// /api/me. Empty when the build had no such file.
 	Skill       string
 	SkillCommit string
+	// Changes tells open pages that something they show has changed (one
+	// stream per page, server/changes), set by main.go. Nil tells nobody.
+	Changes *changes.Notifier
 	// LiveReload is set by main.go when server.live_reload says open pages
 	// hear about frontend changes. Nil, the route does not exist.
 	LiveReload *livereload.Watcher
@@ -165,6 +169,7 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 		err = handlers.Static.SendNamed( c , "owner.html" )
 		return
 	} )
+	app.Get( "/view/*" , handlers.ShowViewPage )
 	// The readable API and MCP references, for an app with no app.repo to
 	// link to (api_docs_md.go).
 	app.Get( "/docs/*" , handlers.ShowDocsPage )

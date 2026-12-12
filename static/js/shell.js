@@ -6,6 +6,10 @@
 const Shell = {
   user: null,
   settings: null,
+  // True for a viewer, and for someone looking through a view link: nothing
+  // that writes is offered (markViewOnly).
+  viewOnly: false,
+  viewing: false,
 
   // The tab bar. Defined once here rather than copied into five HTML files,
   // so adding a screen is a one-line change. Labels come from language.yaml
@@ -100,6 +104,13 @@ const Shell = {
       return;
     }
 
+    // A view link is /view/<credential>. Like a login link, opening it only
+    // shows a page; the person confirms, and only that POST uses the link.
+    if ( window.location.pathname.indexOf( "/view/" ) === 0 ) {
+      this.showViewConfirm( identity );
+      return;
+    }
+
     // The owner's control session holds no instance's data, so none of the
     // trainer's screens can work in it: its screens are Instances
     // (owner.html, spec 14-instances.md) and Account.
@@ -112,6 +123,7 @@ const Shell = {
     const signedIn = !!( identity && identity.authenticated );
     if ( signedIn ) {
       this.user = identity;
+      this.markViewOnly( identity );
       this.renderTabs( currentPath , inControl ? this.controlTabs : this.tabs );
     }
 
@@ -170,6 +182,73 @@ const Shell = {
         window.location.replace( error.status === 400 ? "/?login=invalid" : "/" );
       }
     } );
+  },
+
+  // What a view link opens: one button that spends the link. Someone already
+  // signed in is told that opening the view signs them out of their own account.
+  showViewConfirm( identity ) {
+    const credential = window.location.pathname.slice( "/view/".length ).replace( /\/+$/ , "" );
+    I18n.apply();
+    Dom.show( Dom.get( "main" ) , true );
+    Dom.show( Dom.get( "tabbar" ) , false );
+    Dom.show( Dom.get( "signed-out" ) , false );
+    Dom.show( Dom.get( "signed-in" ) , false );
+    Dom.show( Dom.get( "view-confirm" ) , true );
+    const warning = Dom.get( "view-switch-warning" );
+    if ( identity && identity.authenticated && I18n.get( "view_confirm.switch_warning" ) !== "" ) {
+      Dom.text( warning , I18n.format( "view_confirm.switch_warning" , { name: identity.display_name } ) );
+      Dom.show( warning , true );
+    }
+    const button = Dom.get( "view-confirm-button" );
+    button.addEventListener( "click" , async function () {
+      button.disabled = true;
+      try {
+        await Api.openView( credential );
+        // replace, not assign: the link should not stay in the back button.
+        window.location.replace( "/" );
+      } catch ( error ) {
+        if ( error.status === 400 ) {
+          window.location.replace( "/?login=invalid" );
+          return;
+        }
+        // Anything else (rate limited, network) leaves the link unspent.
+        button.disabled = false;
+        Shell.showError( error );
+      }
+    } );
+  },
+
+  // A viewer, or someone looking through a view link, reads and changes
+  // nothing. <html> is marked so style.css hides every [data-write] control
+  // (and, while viewing, every [data-sign-in] card); the server refuses the
+  // calls anyway (403 view_only). Screens that build controls in script ask
+  // Shell.viewOnly before adding them, or give them data-write.
+  markViewOnly( identity ) {
+    this.viewing = Boolean( identity.viewing );
+    this.viewOnly = this.viewing || identity.role === "viewer";
+    document.documentElement.toggleAttribute( "data-view-only" , this.viewOnly );
+    document.documentElement.toggleAttribute( "data-viewing" , this.viewing );
+    if ( !this.viewing ) return;
+
+    // Says whose account this is, and offers the way out.
+    const label = identity.viewing.label || "";
+    const stop = Dom.el( "button" , {
+      class: "secondary small",
+      text: I18n.get( "app.viewing_stop_button" ),
+      attrs: { type: "button" },
+      on: { click: async function () {
+        try {
+          await Api.logout();
+        } catch ( error ) { /* reloading lands on the signed-out page either way */ }
+        window.location.replace( "/" );
+      } },
+    } );
+    const banner = Dom.el( "p" , { class: "notice notice-link" , attrs: { role: "status" , id: "viewing-banner" } , children: [
+      Dom.el( "span" , { text: I18n.format( "app.viewing_body" , { name: identity.display_name } ) + ( label ? " · " + I18n.format( "app.viewing_label" , { label: label } ) : "" ) + " " } ),
+      stop,
+    ] } );
+    const main = Dom.get( "main" );
+    main.insertBefore( banner , main.firstChild );
   },
 
   // Settings are needed by more than one screen, so they are fetched once and
