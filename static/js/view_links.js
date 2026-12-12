@@ -67,6 +67,8 @@ const ViewLinks = {
     if ( values.label ) body.label = values.label;
     if ( values.uses ) body.max_uses = values.uses;
     if ( values.expires !== "" ) body.expires_in_minutes = Number( values.expires );
+    if ( values.show_banner ) body.show_banner = true;
+    if ( values.auto_open ) body.auto_open = true;
     return body;
   },
 
@@ -80,13 +82,22 @@ const ViewLinks = {
     return I18n.format( key , { used: link.uses , max: link.max_uses } );
   },
 
+  // Short notes after the label for the link's two choices.
+  options( link ) {
+    const notes = [];
+    if ( link.show_banner ) notes.push( "view_links.option_banner" );
+    if ( link.auto_open ) notes.push( "view_links.option_auto_open" );
+    return notes.map( ( key ) => Dom.el( "span" , { class: "muted" , text: " · " + I18n.get( key ) } ) );
+  },
+
   status( link ) {
     if ( link.live ) return I18n.get( "view_links.status_live" );
     if ( link.revoked_at ) return I18n.get( "view_links.status_revoked" );
     return I18n.get( "view_links.status_ended" );
   },
 
-  // The small form that makes a link: label, number of uses, expiry.
+  // The small form that makes a link: label, number of uses, expiry, and
+  // whether it shows a banner and opens without a click.
   form( onMake ) {
     const label = Dom.el( "input" , { attrs: { id: "view-link-label" , name: "label" , maxlength: "80" , autocomplete: "off" } } );
     const uses = Dom.el( "input" , { attrs: { id: "view-link-uses" , name: "uses" , type: "number" , min: "1" , max: "1000" , inputmode: "numeric" } } );
@@ -101,10 +112,20 @@ const ViewLinks = {
         Dom.el( "p" , { class: "muted" , text: I18n.get( "view_links." + help ) } ),
       ] } );
     };
+    const showBanner = Dom.el( "input" , { attrs: { id: "view-link-show-banner" , name: "show_banner" , type: "checkbox" } } );
+    const autoOpen = Dom.el( "input" , { attrs: { id: "view-link-auto-open" , name: "auto_open" , type: "checkbox" } } );
+    const check = function ( input , key ) {
+      return Dom.el( "div" , { class: "field" , children: [
+        Dom.el( "label" , { class: "check-row" , children: [ input , Dom.el( "span" , { text: I18n.get( "view_links." + key + "_label" ) } ) ] } ),
+        Dom.el( "p" , { class: "muted" , text: I18n.get( "view_links." + key + "_help" ) } ),
+      ] } );
+    };
     const form = Dom.el( "form" , { attrs: { autocomplete: "off" } , children: [
       field( label , "label_label" , "label_help" ),
       field( uses , "uses_label" , "uses_help" ),
       field( expires , "expires_label" , "expires_help" ),
+      check( showBanner , "show_banner" ),
+      check( autoOpen , "auto_open" ),
       Dom.el( "button" , { text: I18n.get( "view_links.make_submit" ) , attrs: { type: "submit" } } ),
     ] } );
     form.addEventListener( "submit" , function ( event ) {
@@ -113,6 +134,8 @@ const ViewLinks = {
         label: label.value.trim(),
         uses: uses.value === "" ? 0 : Number( uses.value ),
         expires: expires.value,
+        show_banner: showBanner.checked,
+        auto_open: autoOpen.checked,
       } );
     } );
     return form;
@@ -198,7 +221,7 @@ const ViewLinks = {
       } },
     } );
     return Dom.el( "tr" , { children: [
-      Dom.el( "td" , { text: name } ),
+      Dom.el( "td" , { children: [ Dom.el( "span" , { text: name } ) , ...this.options( link ) ] } ),
       Dom.el( "td" , { text: this.uses( link ) } ),
       Dom.el( "td" , { text: this.expiry( link ) } ),
       Dom.el( "td" , { text: this.status( link ) } ),

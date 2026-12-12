@@ -186,8 +186,28 @@ const Shell = {
 
   // What a view link opens: one button that spends the link. Someone already
   // signed in is told that opening the view signs them out of their own account.
-  showViewConfirm( identity ) {
+  //
+  // A link made with auto_open opens without the button: the page asks the
+  // server first (auto), and a link without it answers 409, spending
+  // nothing, so the button is shown after all. Someone signed in to their
+  // own account here is always asked, so a link never signs them out of it
+  // silently.
+  async showViewConfirm( identity ) {
     const credential = window.location.pathname.slice( "/view/".length ).replace( /\/+$/ , "" );
+    if ( !identity || !identity.authenticated || identity.viewing ) {
+      try {
+        await Api.openView( credential , true );
+        window.location.replace( "/" );
+        return;
+      } catch ( error ) {
+        if ( error.status === 400 ) {
+          window.location.replace( "/?login=invalid" );
+          return;
+        }
+        // 409: the link wants the button. Anything else (rate limited,
+        // network) spent nothing either, so the button can try again.
+      }
+    }
     I18n.apply();
     Dom.show( Dom.get( "main" ) , true );
     Dom.show( Dom.get( "tabbar" ) , false );
@@ -195,7 +215,7 @@ const Shell = {
     Dom.show( Dom.get( "signed-in" ) , false );
     Dom.show( Dom.get( "view-confirm" ) , true );
     const warning = Dom.get( "view-switch-warning" );
-    if ( identity && identity.authenticated && I18n.get( "view_confirm.switch_warning" ) !== "" ) {
+    if ( identity && identity.authenticated && !identity.viewing && I18n.get( "view_confirm.switch_warning" ) !== "" ) {
       Dom.text( warning , I18n.format( "view_confirm.switch_warning" , { name: identity.display_name } ) );
       Dom.show( warning , true );
     }
@@ -228,9 +248,10 @@ const Shell = {
     this.viewOnly = this.viewing || identity.role === "viewer";
     document.documentElement.toggleAttribute( "data-view-only" , this.viewOnly );
     document.documentElement.toggleAttribute( "data-viewing" , this.viewing );
-    if ( !this.viewing ) return;
+    // Only a link made with show_banner says whose account this is and
+    // offers the way out; otherwise nothing says it is a view.
+    if ( !this.viewing || !identity.viewing.show_banner ) return;
 
-    // Says whose account this is, and offers the way out.
     const label = identity.viewing.label || "";
     const stop = Dom.el( "button" , {
       class: "secondary small",

@@ -152,6 +152,18 @@ form {
   gap: 0.25rem;
 }
 
+/* A checkbox with its label beside it (the view-link form's choices). */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.check-row input {
+  width: auto;
+  margin: 0;
+}
+
 label {
   font-size: 0.85rem;
   font-weight: 600;

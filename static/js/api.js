@@ -157,8 +157,12 @@ const Api = {
     return this.request( "/api/login" , { method: "POST" , body: { credential: credential } } );
   },
   // The one POST with no CSRF token, like login: opening a view link spends it.
-  openView( credential ) {
-    return this.request( "/api/view" , { method: "POST" , body: { credential: credential } } );
+  // auto is the page opening it with no button pressed; a link not made for
+  // that answers 409 and spends nothing.
+  openView( credential , auto ) {
+    const body = { credential: credential };
+    if ( auto ) body.auto = true;
+    return this.request( "/api/view" , { method: "POST" , body: body } );
   },
   // The template's name for redeemLogin, which instances.js calls.
   login( credential )          { return this.redeemLogin( credential ); },
