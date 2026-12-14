@@ -19,15 +19,25 @@ import (
 //   - settings: the person's training preferences. Copied (to an account with
 //     none saved yet), never mirrored: how a person likes the app is theirs.
 //
+// Each part also moves with its account (vocab_transfer.go). invites are never
+// copied or moved.
+//
 // Nothing here holds a credential or a secret. Sessions, keys, login links
 // and two-factor secrets are the template's and are never copied.
 func init() {
-	RegisterUserData( UserData{ Name: "progress" , Copy: copyProgress , Mirror: progressMirror{} } )
+	RegisterUserData( UserData{
+		Name: "progress" , Copy: copyProgress , Mirror: progressMirror{} ,
+		Export: exportProgress , Import: importProgress , Left: leftProgress ,
+	} )
 	RegisterUserData( UserData{
 		Name: "daily_stats" , Copy: copyDailyStats ,
 		NotMirrored: "activity counts: each account keeps its own days and streak" ,
+		Export: exportDailyStats , Import: importDailyStats , Left: leftDailyStats ,
 	} )
-	RegisterUserData( UserData{ Name: "settings" , Copy: copySettings , NotMirrored: settingsNotMirrored } )
+	RegisterUserData( UserData{
+		Name: "settings" , Copy: copySettings , NotMirrored: settingsNotMirrored ,
+		Export: exportSettings , Import: importSettings , Left: leftSettings ,
+	} )
 	RegisterUserDataNotCopied( "invites" , "invite links are made by an admin for whoever joins through them, not kept by one person" )
 }
 

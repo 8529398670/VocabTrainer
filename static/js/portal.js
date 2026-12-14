@@ -9,13 +9,15 @@
 // Only the owner has the card: the routes are the owner's (role=OWNER), and
 // answer anyone else 404. app.js calls Portal.init( me ) once it knows who is
 // signed in. Written with this app's own Dom helpers and plain markup
-// (account.html), not the template's Bootstrap card.
+// (account.html), not the template's Bootstrap card. While auth.portal is off
+// /api/me leaves service_accounts out of capabilities, and the card stays hidden.
 const Portal = {
   me: null,
 
   async init( me ) {
     this.me = me;
     if ( me.api_keys_enabled === false || !me.is_owner ) return;
+    if ( !( me.capabilities || [] ).includes( "service_accounts" ) ) return;
     Dom.show( Dom.get( "portal-card" ) , true );
     Dom.get( "portal-connect-form" ).addEventListener( "submit" , this.onConnect.bind( this ) );
     Dom.get( "copy-portal-key-button" ).addEventListener( "click" , function () {

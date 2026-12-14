@@ -190,6 +190,8 @@ func TestTheContractCheckPassesThePortalsKey( t *testing.T ) {
 	if strings.Contains( output , "PASS  user data copy:" ) == false { t.Fatalf( "user_data_copy not reported:\n%s" , output ) }
 	if strings.Contains( output , "PASS  view links:" ) == false { t.Fatalf( "view_links not reported:\n%s" , output ) }
 	if strings.Contains( output , "PASS  mirrors:" ) == false { t.Fatalf( "user_data_mirror not reported:\n%s" , output ) }
+	if strings.Contains( output , "PASS  account transfer:" ) == false { t.Fatalf( "account_transfer not reported:\n%s" , output ) }
+	if strings.Contains( output , "PASS  account move:" ) == false { t.Fatalf( "account_move not reported:\n%s" , output ) }
 	t.Log( output )
 	user_key , _ , err := models.IssueAPIKey( fixture.store , fixture.alice.ID , "script" , models.RoleUser , time.Hour )
 	if err != nil { t.Fatal( err ) }
