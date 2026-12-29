@@ -106,6 +106,13 @@ else
 	echo "Committed $( git log -1 --format='%h' ) \"$Message\""
 fi
 
+# Build the image here and send it to the deployment computer before the push,
+# so its autodeploy finds it ready. A build that fails stops the push.
+if ! docker/ship.sh; then
+	echo "Not pushed. Fix the build and run this again."
+	exit 1
+fi
+
 git push -q origin master || exit 1
 
 # --- tags: the new one, plus repairs ------------------------------------------
